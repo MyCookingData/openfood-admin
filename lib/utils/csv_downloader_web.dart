@@ -15,3 +15,8 @@ Future<bool> downloadCsvFile(String fileName, String csvContent) async {
   html.Url.revokeObjectUrl(url);
   return true;
 }
+
+Future<bool> openExternalUrl(String url) async {
+  html.window.open(url, '_blank');
+  return true;
+}

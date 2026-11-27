@@ -4,6 +4,7 @@ import 'package:openfood_models/openfood_models.dart';
 import '../../../../../theme/app_theme.dart';
 import '../../../../../widgets/glass_container.dart';
 import '../../../../../widgets/ovh_image_upload_field.dart';
+import '../../../../../widgets/stripe_connect_onboarding_panel.dart';
 
 class RestoInfoTab extends StatefulWidget {
   final RestaurantModel restaurant;
@@ -883,7 +884,21 @@ class _RestoInfoTabState extends State<RestoInfoTab> {
                   _stripeAccCtrl,
                   helperText: 'Réservé à l\'Admin. Les virements directs de ce restaurant utilisent cet ID.',
                 ),
-                const SizedBox(height: 8),
+                ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: _stripeAccCtrl,
+                  builder: (context, value, _) {
+                    return StripeConnectOnboardingPanel(
+                      entityType: 'restaurant',
+                      entityId: widget.restaurant.id,
+                      partnerName: _nameCtrl.text.trim().isNotEmpty ? _nameCtrl.text.trim() : widget.restaurant.name,
+                      currentStripeAccountId: value.text.trim(),
+                      onAccountLinked: (accountId) {
+                        setState(() => _stripeAccCtrl.text = accountId);
+                      },
+                    );
+                  },
+                ),
+                const SizedBox(height: 16),
                 _buildFeeSharingRuleSection(isMobile),
                 const Divider(color: Colors.white24, height: 36),
                 _buildOpeningHoursSection(isMobile),

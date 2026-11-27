@@ -9,6 +9,7 @@ import 'package:openfood_models/openfood_models.dart';
 import '../../../theme/app_theme.dart';
 import '../../../utils/csv_downloader.dart';
 import '../../../widgets/glass_container.dart';
+import '../../../widgets/stripe_connect_onboarding_panel.dart';
 
 enum _QuickPeriod { day, week, month, lastMonth, all, custom }
 
@@ -429,6 +430,7 @@ class _DriverPayoutsTabState extends State<DriverPayoutsTab> {
     required String driverId,
     required String driverName,
     String? currentStripeId,
+    String? driverEmail,
   }) async {
     final controller = TextEditingController(text: currentStripeId ?? '');
     String? errorText;
@@ -439,33 +441,52 @@ class _DriverPayoutsTabState extends State<DriverPayoutsTab> {
         builder: (ctx, setDialogState) => AlertDialog(
           backgroundColor: AppTheme.darkBackground,
           title: Text('Compte Stripe — $driverName', style: const TextStyle(color: Colors.white)),
-          content: SizedBox(
-            width: 420,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Saisissez l\'ID de compte Stripe Connect du livreur (commençant par acct_). Réservé à l\'administrateur.',
-                  style: TextStyle(color: Colors.white70, fontSize: 13),
-                ),
-                const SizedBox(height: 14),
-                TextField(
-                  controller: controller,
-                  style: const TextStyle(color: Colors.white),
-                  decoration: InputDecoration(
-                    labelText: 'ID Compte Stripe Connect (ex: acct_1Nxxxx)',
-                    labelStyle: const TextStyle(color: Colors.white54),
-                    errorText: errorText,
-                    enabledBorder: const OutlineInputBorder(borderSide: BorderSide(color: Colors.white24)),
-                    focusedBorder: const OutlineInputBorder(borderSide: BorderSide(color: AppTheme.emeraldGreen)),
+          content: SingleChildScrollView(
+            child: SizedBox(
+              width: 480,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Saisissez l\'ID de compte Stripe Connect du livreur (acct_...) ou créez et envoyez un lien d\'inscription Stripe Connect.',
+                    style: TextStyle(color: Colors.white70, fontSize: 13),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: controller,
+                    style: const TextStyle(color: Colors.white),
+                    decoration: InputDecoration(
+                      labelText: 'ID Compte Stripe Connect (ex: acct_1Nxxxx)',
+                      labelStyle: const TextStyle(color: Colors.white54),
+                      errorText: errorText,
+                      enabledBorder: const OutlineInputBorder(borderSide: BorderSide(color: Colors.white24)),
+                      focusedBorder: const OutlineInputBorder(borderSide: BorderSide(color: AppTheme.emeraldGreen)),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: controller,
+                    builder: (context, value, _) {
+                      return StripeConnectOnboardingPanel(
+                        compact: true,
+                        entityType: 'driver',
+                        entityId: driverId,
+                        partnerName: driverName,
+                        initialEmail: driverEmail,
+                        currentStripeAccountId: value.text.trim(),
+                        onAccountLinked: (accountId) {
+                          setDialogState(() => controller.text = accountId);
+                        },
+                      );
+                    },
+                  ),
+                ],
+              ),
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, null), child: const Text('Annuler')),
+            TextButton(onPressed: () => Navigator.pop(ctx, null), child: const Text('Fermer')),
             ElevatedButton(
               style: ElevatedButton.styleFrom(backgroundColor: AppTheme.emeraldGreen),
               onPressed: () {
@@ -570,6 +591,7 @@ class _DriverPayoutsTabState extends State<DriverPayoutsTab> {
                         driverId: uid,
                         driverName: name,
                         currentStripeId: stripeId,
+                        driverEmail: d['email']?.toString(),
                       ),
                       icon: const Icon(Icons.edit, size: 15),
                       label: Text(isValid ? 'Modifier' : 'Configurer'),

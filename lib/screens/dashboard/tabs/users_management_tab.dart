@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../theme/app_theme.dart';
 import '../../../widgets/glass_container.dart';
+import '../../../widgets/stripe_connect_onboarding_panel.dart';
 import 'package:openfood_models/openfood_models.dart';
 import 'create_user_dialog.dart';
 
@@ -365,52 +366,48 @@ class _UserDetailsDialog extends StatelessWidget {
                         const SizedBox(width: 32),
                         // Adresses et infos
                         Expanded(
-                          flex: 1,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text('Carnet d\'Adresses (Récentes)', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-                              const SizedBox(height: 16),
-                              Expanded(
-                                child: uniqueAddresses.isEmpty
-                                  ? const Text("Aucune adresse enregistrée.", style: TextStyle(color: Colors.white54))
-                                  : ListView.builder(
-                                      itemCount: uniqueAddresses.length,
-                                      itemBuilder: (context, index) {
-                                        return Padding(
-                                          padding: const EdgeInsets.only(bottom: 8.0),
-                                          child: Container(
-                                            padding: const EdgeInsets.all(12),
-                                            decoration: BoxDecoration(
-                                              color: Colors.white12,
-                                              borderRadius: BorderRadius.circular(8),
-                                              border: Border.all(color: Colors.white24),
-                                            ),
-                                            child: Row(
-                                              children: [
-                                                const Icon(Icons.location_on, color: Colors.blueAccent, size: 20),
-                                                const SizedBox(width: 8),
-                                                Expanded(
-                                                  child: Text(uniqueAddresses.elementAt(index), style: const TextStyle(color: Colors.white70)),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        );
-                                      },
+                          flex: 2,
+                          child: SingleChildScrollView(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text('Carnet d\'Adresses (Récentes)', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                                const SizedBox(height: 12),
+                                if (uniqueAddresses.isEmpty)
+                                  const Text("Aucune adresse enregistrée.", style: TextStyle(color: Colors.white54))
+                                else
+                                  ...uniqueAddresses.map(
+                                    (addr) => Padding(
+                                      padding: const EdgeInsets.only(bottom: 8.0),
+                                      child: Container(
+                                        padding: const EdgeInsets.all(10),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white12,
+                                          borderRadius: BorderRadius.circular(8),
+                                          border: Border.all(color: Colors.white24),
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            const Icon(Icons.location_on, color: Colors.blueAccent, size: 18),
+                                            const SizedBox(width: 8),
+                                            Expanded(child: Text(addr, style: const TextStyle(color: Colors.white70, fontSize: 13))),
+                                          ],
+                                        ),
+                                      ),
                                     ),
-                              ),
-                              const Divider(color: Colors.white24, height: 32),
-                              const Text('Métriques', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-                              const SizedBox(height: 16),
-                              _buildMetricRow('Total dépensé', '${orders.fold<double>(0, (total, item) => total + item.totalAmount).toStringAsFixed(2)} €'),
-                              const SizedBox(height: 8),
-                              _buildMetricRow('Nombre de commandes', '${orders.length}'),
-                              if (user.role.toLowerCase() == 'livreur') ...[
-                                const Divider(color: Colors.white24, height: 24),
-                                _DriverStripeConfigSection(user: user),
+                                  ),
+                                const Divider(color: Colors.white24, height: 28),
+                                const Text('Métriques', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                                const SizedBox(height: 12),
+                                _buildMetricRow('Total dépensé', '${orders.fold<double>(0, (total, item) => total + item.totalAmount).toStringAsFixed(2)} €'),
+                                const SizedBox(height: 8),
+                                _buildMetricRow('Nombre de commandes', '${orders.length}'),
+                                if (user.role.toLowerCase() == 'livreur') ...[
+                                  const Divider(color: Colors.white24, height: 24),
+                                  _DriverStripeConfigSection(user: user),
+                                ],
                               ],
-                            ],
+                            ),
                           ),
                         ),
                       ],
@@ -592,6 +589,23 @@ class _DriverStripeConfigSectionState extends State<_DriverStripeConfigSection> 
               padding: const EdgeInsets.symmetric(vertical: 10),
             ),
           ),
+        ),
+        const SizedBox(height: 10),
+        ValueListenableBuilder<TextEditingValue>(
+          valueListenable: _ctrl,
+          builder: (context, value, _) {
+            return StripeConnectOnboardingPanel(
+              compact: true,
+              entityType: 'driver',
+              entityId: widget.user.id,
+              partnerName: widget.user.name.isNotEmpty ? widget.user.name : 'Livreur',
+              initialEmail: widget.user.email,
+              currentStripeAccountId: value.text.trim(),
+              onAccountLinked: (accountId) {
+                setState(() => _ctrl.text = accountId);
+              },
+            );
+          },
         ),
       ],
     );
