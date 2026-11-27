@@ -25,7 +25,12 @@ class _RestoInfoTabState extends State<RestoInfoTab> {
   late TextEditingController _ttCtrl;
   late TextEditingController _stripeAccCtrl;
   late TextEditingController _startingPriceCtrl;
+  late TextEditingController _commissionPercentCtrl;
+  late TextEditingController _commissionFixedCtrl;
   late String _status;
+  late String _feeShareMode;
+  late String _stripeFeeMode;
+  late bool _restaurantReceivesDeliveryFee;
   bool _isLoading = false;
 
   final Map<String, DaySchedule> _schedule = {};
@@ -51,8 +56,24 @@ class _RestoInfoTabState extends State<RestoInfoTab> {
           : '',
     );
     _status = widget.restaurant.status;
+    _commissionPercentCtrl = TextEditingController();
+    _commissionFixedCtrl = TextEditingController();
+    _initFeeShareFields();
 
     _initOpeningHours();
+  }
+
+  void _initFeeShareFields() {
+    final rule = widget.restaurant.feeShareRule;
+    _feeShareMode = RestaurantFeeShareRule.normalizeMode(rule.feeShareMode);
+    _stripeFeeMode = RestaurantFeeShareRule.normalizeStripeFeeMode(rule.stripeFeeMode);
+    _restaurantReceivesDeliveryFee = rule.restaurantReceivesDeliveryFee;
+    final pct = RestaurantFeeShareRule.sanitizePercent(rule.platformCommissionPercent);
+    final fix = RestaurantFeeShareRule.sanitizeFixed(rule.platformCommissionFixed);
+    _commissionPercentCtrl.text = pct == 0
+        ? '0'
+        : (pct % 1 == 0 ? pct.toInt().toString() : pct.toStringAsFixed(2));
+    _commissionFixedCtrl.text = fix == 0 ? '0' : fix.toStringAsFixed(2);
   }
 
   @override
@@ -68,6 +89,8 @@ class _RestoInfoTabState extends State<RestoInfoTab> {
     _ttCtrl.dispose();
     _stripeAccCtrl.dispose();
     _startingPriceCtrl.dispose();
+    _commissionPercentCtrl.dispose();
+    _commissionFixedCtrl.dispose();
     super.dispose();
   }
 
@@ -86,6 +109,7 @@ class _RestoInfoTabState extends State<RestoInfoTab> {
       _ttCtrl.text = widget.restaurant.tiktok;
       _stripeAccCtrl.text = widget.restaurant.stripeAccountId ?? '';
       _status = widget.restaurant.status;
+      _initFeeShareFields();
       _initOpeningHours();
     } else if (!_isLoading && oldWidget.restaurant.openingHours != widget.restaurant.openingHours) {
       _initOpeningHours();
@@ -187,6 +211,31 @@ class _RestoInfoTabState extends State<RestoInfoTab> {
       );
       return;
     }
+
+    final rawPct = _commissionPercentCtrl.text.trim().replaceAll(',', '.');
+    final double? commissionPercent = rawPct.isEmpty ? 0.0 : double.tryParse(rawPct);
+    if (commissionPercent == null || commissionPercent < 0 || commissionPercent > 100) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Commission (%) invalide : entrez un nombre entre 0 et 100.'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+      return;
+    }
+
+    final rawFix = _commissionFixedCtrl.text.trim().replaceAll(',', '.');
+    final double? commissionFixed = rawFix.isEmpty ? 0.0 : double.tryParse(rawFix);
+    if (commissionFixed == null || commissionFixed < 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Commission fixe (€) invalide : entrez un montant >= 0.'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+      return;
+    }
+
     setState(() => _isLoading = true);
     try {
       final Map<String, dynamic> openingHoursMap = {};
@@ -209,6 +258,11 @@ class _RestoInfoTabState extends State<RestoInfoTab> {
         'instagram': _igCtrl.text.trim(),
         'tiktok': _ttCtrl.text.trim(),
         'stripeAccountId': stripeAccountId.isNotEmpty ? stripeAccountId : null,
+        'feeShareMode': RestaurantFeeShareRule.normalizeMode(_feeShareMode),
+        'platformCommissionPercent': RestaurantFeeShareRule.sanitizePercent(commissionPercent),
+        'platformCommissionFixed': RestaurantFeeShareHelper.roundCurrency(commissionFixed),
+        'stripeFeeMode': RestaurantFeeShareRule.normalizeStripeFeeMode(_stripeFeeMode),
+        'restaurantReceivesDeliveryFee': _restaurantReceivesDeliveryFee,
         'status': _status,
         'openingHours': openingHoursMap,
         'startingPrice': startingPrice,
@@ -241,12 +295,14 @@ class _RestoInfoTabState extends State<RestoInfoTab> {
     String? helperText,
     String? suffixText,
     TextInputType? keyboardType,
+    ValueChanged<String>? onChanged,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16.0),
       child: TextField(
         controller: ctrl,
         keyboardType: keyboardType,
+        onChanged: onChanged,
         style: const TextStyle(color: Colors.white),
         decoration: InputDecoration(
           labelText: label,
@@ -258,6 +314,234 @@ class _RestoInfoTabState extends State<RestoInfoTab> {
           enabledBorder: const OutlineInputBorder(borderSide: BorderSide(color: Colors.white24)),
           focusedBorder: const OutlineInputBorder(borderSide: BorderSide(color: AppTheme.emeraldGreen)),
         ),
+      ),
+    );
+  }
+
+  RestaurantFeeShareRule _currentRulePreview() {
+    final pct = double.tryParse(_commissionPercentCtrl.text.trim().replaceAll(',', '.')) ?? 0.0;
+    final fix = double.tryParse(_commissionFixedCtrl.text.trim().replaceAll(',', '.')) ?? 0.0;
+    return RestaurantFeeShareRule(
+      feeShareMode: _feeShareMode,
+      platformCommissionPercent: RestaurantFeeShareRule.sanitizePercent(pct),
+      platformCommissionFixed: RestaurantFeeShareRule.sanitizeFixed(fix),
+      stripeFeeMode: _stripeFeeMode,
+      restaurantReceivesDeliveryFee: _restaurantReceivesDeliveryFee,
+    );
+  }
+
+  String _formatEuro(double value) => '${value.toStringAsFixed(2).replaceAll('.', ',')} €';
+
+  Widget _buildFeeSharingRuleSection(bool isMobile) {
+    final preview = RestaurantFeeShareHelper.calculateBreakdown(
+      totalAmount: 29.75,
+      foodAmount: 25.00,
+      deliveryFee: 3.50,
+      rule: _currentRulePreview(),
+    );
+
+    Widget stripeFeeChip(String value, String label) {
+      final selected = _stripeFeeMode == value;
+      return ChoiceChip(
+        label: Text(label),
+        selected: selected,
+        selectedColor: AppTheme.emeraldGreen.withValues(alpha: 0.25),
+        backgroundColor: Colors.white10,
+        labelStyle: TextStyle(
+          color: selected ? AppTheme.emeraldGreen : Colors.white70,
+          fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+          fontSize: 12.5,
+        ),
+        side: BorderSide(color: selected ? AppTheme.emeraldGreen : Colors.white24),
+        onSelected: (_) => setState(() => _stripeFeeMode = value),
+      );
+    }
+
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(isMobile ? 14 : 18),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.04),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppTheme.emeraldGreen.withValues(alpha: 0.28)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.account_balance_wallet_outlined, color: AppTheme.emeraldGreen, size: 20),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Règle de partage des frais (Admin uniquement)',
+                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          DropdownButtonFormField<String>(
+            initialValue: _feeShareMode,
+            dropdownColor: AppTheme.darkBackground,
+            style: const TextStyle(color: Colors.white, fontSize: 14),
+            decoration: const InputDecoration(
+              labelText: 'Mode de partage',
+              labelStyle: TextStyle(color: Colors.white54),
+              enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: Colors.white24)),
+              focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.emeraldGreen)),
+            ),
+            items: const [
+              DropdownMenuItem(
+                value: FeeShareModes.foodOnly,
+                child: Text('Part plats standard (OpenFood garde livraison & service)'),
+              ),
+              DropdownMenuItem(
+                value: FeeShareModes.commission,
+                child: Text('Part plats moins commission OpenFood'),
+              ),
+              DropdownMenuItem(
+                value: FeeShareModes.fullTotal,
+                child: Text('100 % du total commande reversé au restaurant'),
+              ),
+            ],
+            onChanged: (val) {
+              if (val != null) {
+                setState(() => _feeShareMode = val);
+              }
+            },
+          ),
+          if (_feeShareMode == FeeShareModes.commission) ...[
+            const SizedBox(height: 16),
+            if (isMobile) ...[
+              _buildField(
+                'Commission OpenFood (%)',
+                _commissionPercentCtrl,
+                suffixText: '%',
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                onChanged: (_) => setState(() {}),
+              ),
+              _buildField(
+                'Commission fixe (€ / commande)',
+                _commissionFixedCtrl,
+                suffixText: '€',
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                onChanged: (_) => setState(() {}),
+              ),
+            ] else
+              Row(
+                children: [
+                  Expanded(
+                    child: _buildField(
+                      'Commission OpenFood (%)',
+                      _commissionPercentCtrl,
+                      suffixText: '%',
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      onChanged: (_) => setState(() {}),
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: _buildField(
+                      'Commission fixe (€ / commande)',
+                      _commissionFixedCtrl,
+                      suffixText: '€',
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      onChanged: (_) => setState(() {}),
+                    ),
+                  ),
+                ],
+              ),
+          ] else
+            const SizedBox(height: 16),
+          const Text(
+            'Frais bancaires Stripe (~1,5 % + 0,25 €)',
+            style: TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              stripeFeeChip(StripeFeeModes.platform, 'OpenFood (100 %)'),
+              stripeFeeChip(StripeFeeModes.split50, 'Partagés 50/50'),
+              stripeFeeChip(StripeFeeModes.restaurant, 'Restaurant (100 %)'),
+            ],
+          ),
+          if (_feeShareMode != FeeShareModes.fullTotal) ...[
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Switch(
+                  value: _restaurantReceivesDeliveryFee,
+                  activeThumbColor: AppTheme.emeraldGreen,
+                  activeTrackColor: AppTheme.emeraldGreen.withValues(alpha: 0.5),
+                  onChanged: (val) => setState(() => _restaurantReceivesDeliveryFee = val),
+                ),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Reverser aussi les frais de livraison au restaurant',
+                        style: TextStyle(color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w600),
+                      ),
+                      Text(
+                        'Utile si le restaurant assure sa propre livraison',
+                        style: TextStyle(color: Colors.white54, fontSize: 11.5),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 14),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: 0.25),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: Colors.white12),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Aperçu en direct • Simulation (Plats 25,00 € + Livraison 3,50 € + Service 1,25 € = 29,75 €)',
+                  style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 16,
+                  runSpacing: 6,
+                  children: [
+                    Text(
+                      'Part Restaurant : ${_formatEuro(preview.restaurantTransferAmount)}',
+                      style: const TextStyle(color: AppTheme.emeraldGreen, fontWeight: FontWeight.bold, fontSize: 13.5),
+                    ),
+                    Text(
+                      'Part OpenFood : ${_formatEuro(preview.platformShareAmount)}',
+                      style: const TextStyle(color: Colors.lightBlueAccent, fontWeight: FontWeight.bold, fontSize: 13.5),
+                    ),
+                    if (preview.commissionAmount > 0)
+                      Text(
+                        'Commission : ${_formatEuro(preview.commissionAmount)}',
+                        style: const TextStyle(color: Colors.white70, fontSize: 12.5),
+                      ),
+                    if (preview.restaurantStripeFee > 0)
+                      Text(
+                        'Frais Stripe déduits : ${_formatEuro(preview.restaurantStripeFee)}',
+                        style: const TextStyle(color: Colors.amberAccent, fontSize: 12.5),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -597,8 +881,10 @@ class _RestoInfoTabState extends State<RestoInfoTab> {
                 _buildField(
                   'ID Compte Stripe Connect (ex: acct_123...)',
                   _stripeAccCtrl,
-                  helperText: 'Réservé à l\'Admin. La part plats de chaque commande est envoyée directement sur ce compte Stripe Connect.',
+                  helperText: 'Réservé à l\'Admin. Les virements directs de ce restaurant utilisent cet ID.',
                 ),
+                const SizedBox(height: 8),
+                _buildFeeSharingRuleSection(isMobile),
                 const Divider(color: Colors.white24, height: 36),
                 _buildOpeningHoursSection(isMobile),
                 const Divider(color: Colors.white24, height: 36),
