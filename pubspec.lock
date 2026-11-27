@@ -627,8 +627,8 @@ packages:
   openfood_models:
     dependency: "direct main"
     description:
-      path: "C:/Users/ugoau/Downloads/openfood_models"
-      relative: false
+      path: "../openfood-models"
+      relative: true
     source: path
     version: "1.0.0"
   package_config:

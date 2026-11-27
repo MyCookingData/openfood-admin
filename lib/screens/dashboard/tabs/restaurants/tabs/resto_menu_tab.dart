@@ -5,25 +5,169 @@ import '../../../../../theme/app_theme.dart';
 import '../../../../../widgets/glass_container.dart';
 import '../../../../../widgets/ovh_image_upload_field.dart';
 
-class RestoMenuTab extends StatelessWidget {
+class RestoMenuTab extends StatefulWidget {
   final RestaurantModel restaurant;
   const RestoMenuTab({super.key, required this.restaurant});
 
-  void _showAddProductDialog(BuildContext context) {
+  @override
+  State<RestoMenuTab> createState() => _RestoMenuTabState();
+}
+
+class _RestoMenuTabState extends State<RestoMenuTab> {
+  late Stream<QuerySnapshot> _categoriesStream;
+  late Stream<QuerySnapshot> _productsStream;
+
+  @override
+  void initState() {
+    super.initState();
+    _categoriesStream = FirebaseFirestore.instance.collection('categories').snapshots();
+    _productsStream = _buildProductsStream();
+  }
+
+  @override
+  void didUpdateWidget(covariant RestoMenuTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.restaurant.id != widget.restaurant.id ||
+        oldWidget.restaurant.name != widget.restaurant.name) {
+      _productsStream = _buildProductsStream();
+    }
+  }
+
+  Stream<QuerySnapshot> _buildProductsStream() {
+    final ids = <String>{
+      widget.restaurant.id,
+      if (widget.restaurant.name.isNotEmpty) widget.restaurant.name,
+    }.toList();
+    return FirebaseFirestore.instance
+        .collection('products')
+        .where('restaurantId', whereIn: ids)
+        .snapshots();
+  }
+
+  void _showAddProductDialog(
+    BuildContext context,
+    Map<String, List<ProductModel>> productsByCategory,
+  ) {
     showDialog(
       context: context,
-      builder: (_) => _ProductDialog(restaurant: restaurant),
+      builder: (_) => _ProductDialog(
+        restaurant: widget.restaurant,
+        productsByCategory: productsByCategory,
+      ),
     );
   }
 
-  void _showEditProductDialog(BuildContext context, ProductModel product) {
+  void _showEditProductDialog(
+    BuildContext context,
+    ProductModel product,
+    Map<String, List<ProductModel>> productsByCategory,
+  ) {
     showDialog(
       context: context,
-      builder: (_) => _ProductDialog(restaurant: restaurant, product: product),
+      builder: (_) => _ProductDialog(
+        restaurant: widget.restaurant,
+        product: product,
+        productsByCategory: productsByCategory,
+      ),
     );
   }
 
-  Future<void> _duplicateProduct(BuildContext context, ProductModel product) async {
+  void _showReorderCategoriesDialog(
+    BuildContext context,
+    List<String> currentCategories,
+  ) {
+    showDialog(
+      context: context,
+      builder: (_) => _ReorderCategoriesDialog(
+        initialCategories: currentCategories,
+        hasCustomOrder: widget.restaurant.categoryOrder.isNotEmpty,
+        onSave: _saveCategoryOrder,
+      ),
+    );
+  }
+
+  Future<void> _saveCategoryOrder(List<String> newOrder) async {
+    try {
+      await FirebaseFirestore.instance
+          .collection('restaurants')
+          .doc(widget.restaurant.id)
+          .set({'categoryOrder': newOrder}, SetOptions(merge: true));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text("Erreur lors de la sauvegarde de l'ordre des catégories : $e"),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _moveCategory(
+    List<String> currentOrder,
+    int fromIndex,
+    int toIndex,
+  ) async {
+    if (toIndex < 0 || toIndex >= currentOrder.length || fromIndex == toIndex) return;
+    final updated = List<String>.from(currentOrder);
+    final moved = updated.removeAt(fromIndex);
+    updated.insert(toIndex, moved);
+    await _saveCategoryOrder(updated);
+  }
+
+  Future<void> _saveProductsOrder(List<ProductModel> orderedProducts) async {
+    try {
+      final batch = FirebaseFirestore.instance.batch();
+      for (int i = 0; i < orderedProducts.length; i++) {
+        final docRef = FirebaseFirestore.instance
+            .collection('products')
+            .doc(orderedProducts[i].id);
+        batch.update(docRef, {'sortOrder': i});
+      }
+      await batch.commit();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text("Erreur lors de la sauvegarde de l'ordre des produits : $e"),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _onReorderProducts(
+    List<ProductModel> catProducts,
+    int oldIndex,
+    int newIndex,
+  ) async {
+    if (newIndex > oldIndex) newIndex -= 1;
+    if (oldIndex == newIndex) return;
+    final updated = List<ProductModel>.from(catProducts);
+    final item = updated.removeAt(oldIndex);
+    updated.insert(newIndex, item);
+    await _saveProductsOrder(updated);
+  }
+
+  Future<void> _moveProduct(
+    List<ProductModel> catProducts,
+    int fromIndex,
+    int toIndex,
+  ) async {
+    if (toIndex < 0 || toIndex >= catProducts.length || fromIndex == toIndex) return;
+    final updated = List<ProductModel>.from(catProducts);
+    final item = updated.removeAt(fromIndex);
+    updated.insert(toIndex, item);
+    await _saveProductsOrder(updated);
+  }
+
+  Future<void> _duplicateProduct(
+    BuildContext context,
+    ProductModel product,
+    List<ProductModel> categoryProducts,
+  ) async {
     try {
       final docRef = FirebaseFirestore.instance.collection('products').doc();
       final duplicate = ProductModel(
@@ -40,6 +184,7 @@ class RestoMenuTab extends StatelessWidget {
         isAvailable: product.isAvailable,
         linkedInventoryItemId: product.linkedInventoryItemId,
         modifierGroups: product.modifierGroups,
+        sortOrder: MenuOrderHelper.nextSortOrderForCategory(categoryProducts),
       );
       await docRef.set(duplicate.toJson());
       if (context.mounted) {
@@ -80,95 +225,229 @@ class RestoMenuTab extends StatelessWidget {
       builder: (context, constraints) {
         final isMobile = constraints.maxWidth < 700;
 
-        return Padding(
-          padding: EdgeInsets.all(isMobile ? 12.0 : 24.0),
-          child: Column(
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Menu & Plats',
-                    style: TextStyle(fontSize: isMobile ? 20 : 24, fontWeight: FontWeight.bold, color: Colors.white),
-                  ),
-                  ElevatedButton.icon(
-                    onPressed: () => _showAddProductDialog(context),
-                    icon: const Icon(Icons.add, size: 18),
-                    label: Text(isMobile ? 'Ajouter' : 'Ajouter Plat'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.emeraldGreen,
-                      foregroundColor: Colors.white,
-                      padding: EdgeInsets.symmetric(horizontal: isMobile ? 12 : 20, vertical: 12),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Expanded(
-                child: StreamBuilder<QuerySnapshot>(
-                  stream: FirebaseFirestore.instance.collection('products')
-                      .where('restaurantId', whereIn: [restaurant.id, restaurant.name])
-                      .snapshots(),
-                  builder: (context, snapshot) {
-                    if (snapshot.hasError) return Text('Erreur: ${snapshot.error}', style: const TextStyle(color: Colors.red));
-                    if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator(color: AppTheme.emeraldGreen));
-                    
-                    if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-                      return const GlassContainer(
-                        padding: EdgeInsets.all(24),
-                        child: Center(child: Text("Aucun plat configuré pour ce restaurant.", style: TextStyle(color: Colors.white54))),
-                      );
-                    }
+        return StreamBuilder<QuerySnapshot>(
+          stream: _categoriesStream,
+          builder: (context, catSnapshot) {
+            final Map<String, int> globalCategoryOrder = {};
+            if (catSnapshot.hasData) {
+              for (final doc in catSnapshot.data!.docs) {
+                final data = doc.data() as Map<String, dynamic>;
+                final name = (data['name'] ?? '').toString().trim();
+                final orderVal = (data['order'] as num?)?.toInt();
+                if (name.isNotEmpty && orderVal != null) {
+                  globalCategoryOrder[name] = orderVal;
+                }
+              }
+            }
 
-                    final products = snapshot.data!.docs.map((doc) {
-                      final data = doc.data() as Map<String, dynamic>;
-                      data['id'] = doc.id;
-                      return ProductModel.fromJson(data);
-                    }).toList();
+            return StreamBuilder<QuerySnapshot>(
+              stream: _productsStream,
+              builder: (context, snapshot) {
+                final docs = snapshot.data?.docs ?? [];
+                final products = docs.map((doc) {
+                  final data = Map<String, dynamic>.from(doc.data() as Map);
+                  data['id'] = doc.id;
+                  return ProductModel.fromJson(data);
+                }).toList();
 
-                    final grouped = <String, List<ProductModel>>{};
-                    for (var p in products) {
-                      grouped.putIfAbsent(p.category, () => []).add(p);
-                    }
+                final grouped = <String, List<ProductModel>>{};
+                for (var p in products) {
+                  grouped.putIfAbsent(p.category, () => []).add(p);
+                }
 
-                    return ListView.builder(
-                      itemCount: grouped.keys.length,
-                      itemBuilder: (context, index) {
-                        final category = grouped.keys.elementAt(index);
-                        final catProducts = grouped[category]!;
+                final sortedCategories = MenuOrderHelper.sortCategories(
+                  grouped.keys,
+                  restaurantCategoryOrder: widget.restaurant.categoryOrder,
+                  globalCategoryOrder: globalCategoryOrder,
+                );
+                final sortedGrouped = <String, List<ProductModel>>{
+                  for (final cat in sortedCategories)
+                    cat: MenuOrderHelper.sortProductModels(grouped[cat]!),
+                };
 
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                return Padding(
+                  padding: EdgeInsets.all(isMobile ? 12.0 : 24.0),
+                  child: Column(
+                    children: [
+                      SizedBox(
+                        width: double.infinity,
+                        child: Wrap(
+                          spacing: 12,
+                          runSpacing: 8,
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 12.0),
-                              child: Text(
-                                category.toUpperCase(),
-                                style: const TextStyle(color: AppTheme.emeraldGreen, fontSize: 16, fontWeight: FontWeight.bold, letterSpacing: 1.2),
-                              ),
+                            Text(
+                              'Menu & Plats',
+                              style: TextStyle(fontSize: isMobile ? 20 : 24, fontWeight: FontWeight.bold, color: Colors.white),
                             ),
-                            ...catProducts.map((product) => Padding(
-                              padding: const EdgeInsets.only(bottom: 12),
-                              child: GlassContainer(
-                                padding: const EdgeInsets.all(12),
-                                child: _buildProductCard(context, product, isMobile),
-                              ),
-                            )),
+                            Wrap(
+                              spacing: 10,
+                              runSpacing: 8,
+                              children: [
+                                if (sortedCategories.length > 1)
+                                  OutlinedButton.icon(
+                                    onPressed: () => _showReorderCategoriesDialog(context, sortedCategories),
+                                    icon: const Icon(Icons.swap_vert, size: 18),
+                                    label: Text(isMobile ? 'Ordre cat.' : 'Ordre catégories'),
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor: AppTheme.emeraldGreen,
+                                      side: const BorderSide(color: AppTheme.emeraldGreen),
+                                      padding: EdgeInsets.symmetric(horizontal: isMobile ? 10 : 16, vertical: 12),
+                                    ),
+                                  ),
+                                ElevatedButton.icon(
+                                  onPressed: () => _showAddProductDialog(context, sortedGrouped),
+                                  icon: const Icon(Icons.add, size: 18),
+                                  label: Text(isMobile ? 'Ajouter' : 'Ajouter Plat'),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: AppTheme.emeraldGreen,
+                                    foregroundColor: Colors.white,
+                                    padding: EdgeInsets.symmetric(horizontal: isMobile ? 12 : 20, vertical: 12),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ],
-                        );
-                      },
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Expanded(
+                        child: Builder(
+                          builder: (context) {
+                            if (snapshot.hasError) {
+                              return Text('Erreur: ${snapshot.error}', style: const TextStyle(color: Colors.red));
+                            }
+                            if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) {
+                              return const Center(child: CircularProgressIndicator(color: AppTheme.emeraldGreen));
+                            }
+                            if (docs.isEmpty) {
+                              return const GlassContainer(
+                                padding: EdgeInsets.all(24),
+                                child: Center(child: Text("Aucun plat configuré pour ce restaurant.", style: TextStyle(color: Colors.white54))),
+                              );
+                            }
+
+                            return ListView.builder(
+                              itemCount: sortedCategories.length,
+                              itemBuilder: (context, catIndex) {
+                                final category = sortedCategories[catIndex];
+                                final catProducts = sortedGrouped[category]!;
+
+                                return Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(vertical: 10.0),
+                                      child: Row(
+                                        children: [
+                                          Expanded(
+                                            child: Row(
+                                              children: [
+                                                Flexible(
+                                                  child: Text(
+                                                    category.toUpperCase(),
+                                                    style: const TextStyle(
+                                                      color: AppTheme.emeraldGreen,
+                                                      fontSize: 16,
+                                                      fontWeight: FontWeight.bold,
+                                                      letterSpacing: 1.2,
+                                                    ),
+                                                    overflow: TextOverflow.ellipsis,
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 8),
+                                                Text(
+                                                  '(${catProducts.length})',
+                                                  style: const TextStyle(color: Colors.white38, fontSize: 13),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          if (sortedCategories.length > 1) ...[
+                                            IconButton(
+                                              icon: const Icon(Icons.arrow_upward, size: 18),
+                                              color: catIndex > 0 ? Colors.white70 : Colors.white24,
+                                              tooltip: 'Monter la catégorie',
+                                              onPressed: catIndex > 0
+                                                  ? () => _moveCategory(sortedCategories, catIndex, catIndex - 1)
+                                                  : null,
+                                            ),
+                                            IconButton(
+                                              icon: const Icon(Icons.arrow_downward, size: 18),
+                                              color: catIndex < sortedCategories.length - 1 ? Colors.white70 : Colors.white24,
+                                              tooltip: 'Descendre la catégorie',
+                                              onPressed: catIndex < sortedCategories.length - 1
+                                                  ? () => _moveCategory(sortedCategories, catIndex, catIndex + 1)
+                                                  : null,
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                    ),
+                                    ReorderableListView.builder(
+                                      key: ValueKey('admin_products_$category'),
+                                      shrinkWrap: true,
+                                      physics: const NeverScrollableScrollPhysics(),
+                                      buildDefaultDragHandles: false,
+                                      proxyDecorator: (child, index, animation) => Material(
+                                        color: Colors.transparent,
+                                        elevation: 6,
+                                        shadowColor: Colors.black54,
+                                        borderRadius: BorderRadius.circular(12),
+                                        child: child,
+                                      ),
+                                      onReorder: (oldIndex, newIndex) =>
+                                          _onReorderProducts(catProducts, oldIndex, newIndex),
+                                      itemCount: catProducts.length,
+                                      itemBuilder: (context, pIndex) {
+                                        final product = catProducts[pIndex];
+                                        return Padding(
+                                          key: ValueKey(product.id),
+                                          padding: const EdgeInsets.only(bottom: 12),
+                                          child: GlassContainer(
+                                            padding: const EdgeInsets.all(12),
+                                            child: _buildProductCard(
+                                              context,
+                                              product,
+                                              pIndex,
+                                              catProducts,
+                                              sortedGrouped,
+                                              isMobile,
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                  ],
+                                );
+                              },
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            );
+          },
         );
       },
     );
   }
 
-  Widget _buildProductCard(BuildContext context, ProductModel product, bool isMobile) {
+  Widget _buildProductCard(
+    BuildContext context,
+    ProductModel product,
+    int productIndex,
+    List<ProductModel> categoryProducts,
+    Map<String, List<ProductModel>> productsByCategory,
+    bool isMobile,
+  ) {
+    final canMoveUp = productIndex > 0;
+    final canMoveDown = productIndex < categoryProducts.length - 1;
+
     if (isMobile) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -176,10 +455,20 @@ class RestoMenuTab extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              ReorderableDragStartListener(
+                index: productIndex,
+                child: const MouseRegion(
+                  cursor: SystemMouseCursors.grab,
+                  child: Padding(
+                    padding: EdgeInsets.only(right: 8, top: 4, bottom: 4),
+                    child: Icon(Icons.drag_handle, color: Colors.white54),
+                  ),
+                ),
+              ),
               ClipRRect(
                 borderRadius: BorderRadius.circular(8),
                 child: product.image.isNotEmpty
-                    ? Image.network(product.image, width: 64, height: 64, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.fastfood, color: Colors.white54, size: 36))
+                    ? Image.network(product.image, width: 64, height: 64, fit: BoxFit.cover, errorBuilder: (_, _, _) => const Icon(Icons.fastfood, color: Colors.white54, size: 36))
                     : const CircleAvatar(radius: 32, backgroundColor: Colors.white12, child: Icon(Icons.fastfood, color: AppTheme.emeraldGreen)),
               ),
               const SizedBox(width: 12),
@@ -220,10 +509,13 @@ class RestoMenuTab extends StatelessWidget {
             Text(product.description, style: const TextStyle(color: Colors.white54, fontSize: 12), maxLines: 2, overflow: TextOverflow.ellipsis),
           ],
           const Divider(color: Colors.white10, height: 16),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            runSpacing: 4,
             children: [
               Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   const Text('Dispo : ', style: TextStyle(color: Colors.white70, fontSize: 12)),
                   Switch(
@@ -240,15 +532,29 @@ class RestoMenuTab extends StatelessWidget {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (categoryProducts.length > 1) ...[
+                    IconButton(
+                      icon: const Icon(Icons.arrow_upward, size: 18),
+                      color: canMoveUp ? Colors.white70 : Colors.white24,
+                      tooltip: 'Monter',
+                      onPressed: canMoveUp ? () => _moveProduct(categoryProducts, productIndex, productIndex - 1) : null,
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.arrow_downward, size: 18),
+                      color: canMoveDown ? Colors.white70 : Colors.white24,
+                      tooltip: 'Descendre',
+                      onPressed: canMoveDown ? () => _moveProduct(categoryProducts, productIndex, productIndex + 1) : null,
+                    ),
+                  ],
                   IconButton(
                     icon: const Icon(Icons.copy, color: Colors.white70, size: 20),
                     tooltip: 'Dupliquer',
-                    onPressed: () => _duplicateProduct(context, product),
+                    onPressed: () => _duplicateProduct(context, product, categoryProducts),
                   ),
                   IconButton(
                     icon: const Icon(Icons.edit, color: AppTheme.emeraldGreen, size: 20),
                     tooltip: 'Modifier',
-                    onPressed: () => _showEditProductDialog(context, product),
+                    onPressed: () => _showEditProductDialog(context, product, productsByCategory),
                   ),
                   IconButton(
                     icon: const Icon(Icons.delete, color: Colors.redAccent, size: 20),
@@ -263,74 +569,293 @@ class RestoMenuTab extends StatelessWidget {
       );
     }
 
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: ClipRRect(
-        borderRadius: BorderRadius.circular(8),
-        child: product.image.isNotEmpty 
-          ? Image.network(product.image, width: 60, height: 60, fit: BoxFit.cover, errorBuilder: (_,_,_) => const Icon(Icons.fastfood, color: Colors.white54))
-          : const CircleAvatar(radius: 30, backgroundColor: Colors.white12, child: Icon(Icons.fastfood, color: AppTheme.emeraldGreen)),
-      ),
-      title: Text(product.name, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-      subtitle: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (product.description.isNotEmpty) 
-            Padding(
-              padding: const EdgeInsets.only(top: 4.0),
-              child: Text(product.description, style: const TextStyle(color: Colors.white54, fontSize: 13), maxLines: 2, overflow: TextOverflow.ellipsis),
+    return Row(
+      children: [
+        ReorderableDragStartListener(
+          index: productIndex,
+          child: const MouseRegion(
+            cursor: SystemMouseCursors.grab,
+            child: Padding(
+              padding: EdgeInsets.all(6),
+              child: Icon(Icons.drag_handle, color: Colors.white54),
             ),
-          const SizedBox(height: 8),
-          Row(
+          ),
+        ),
+        const SizedBox(width: 8),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: product.image.isNotEmpty
+              ? Image.network(product.image, width: 60, height: 60, fit: BoxFit.cover, errorBuilder: (_, _, _) => const Icon(Icons.fastfood, color: Colors.white54))
+              : const CircleAvatar(radius: 30, backgroundColor: Colors.white12, child: Icon(Icons.fastfood, color: AppTheme.emeraldGreen)),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Disponibilité : ', style: TextStyle(color: Colors.white70, fontSize: 12)),
-              Switch(
-                value: product.isAvailable,
-                activeThumbColor: AppTheme.emeraldGreen,
-                onChanged: (val) async {
-                  await FirebaseFirestore.instance.collection('products').doc(product.id).update({'isAvailable': val});
-                },
+              Text(product.name, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+              if (product.description.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4.0),
+                  child: Text(product.description, style: const TextStyle(color: Colors.white54, fontSize: 13), maxLines: 2, overflow: TextOverflow.ellipsis),
+                ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  const Text('Disponibilité : ', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                  Switch(
+                    value: product.isAvailable,
+                    activeThumbColor: AppTheme.emeraldGreen,
+                    onChanged: (val) async {
+                      await FirebaseFirestore.instance.collection('products').doc(product.id).update({'isAvailable': val});
+                    },
+                  ),
+                  if (!product.isAvailable)
+                    const Text('RUPTURE', style: TextStyle(color: Colors.redAccent, fontSize: 12, fontWeight: FontWeight.bold)),
+                ],
               ),
-              if (!product.isAvailable)
-                const Text('RUPTURE', style: TextStyle(color: Colors.redAccent, fontSize: 12, fontWeight: FontWeight.bold)),
             ],
           ),
-        ],
-      ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                "${product.priceHT.toStringAsFixed(2)} € HT",
-                style: const TextStyle(color: AppTheme.emeraldGreen, fontWeight: FontWeight.bold, fontSize: 16),
+        ),
+        const SizedBox(width: 12),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  "${product.priceHT.toStringAsFixed(2)} € HT",
+                  style: const TextStyle(color: AppTheme.emeraldGreen, fontWeight: FontWeight.bold, fontSize: 16),
+                ),
+                Text(
+                  "TVA ${product.vatRate}%",
+                  style: const TextStyle(color: Colors.white38, fontSize: 12),
+                ),
+              ],
+            ),
+            const SizedBox(width: 12),
+            if (categoryProducts.length > 1) ...[
+              IconButton(
+                icon: const Icon(Icons.arrow_upward, size: 18),
+                color: canMoveUp ? Colors.white70 : Colors.white24,
+                tooltip: 'Monter',
+                onPressed: canMoveUp ? () => _moveProduct(categoryProducts, productIndex, productIndex - 1) : null,
               ),
-              Text(
-                "TVA ${product.vatRate}%",
-                style: const TextStyle(color: Colors.white38, fontSize: 12),
+              IconButton(
+                icon: const Icon(Icons.arrow_downward, size: 18),
+                color: canMoveDown ? Colors.white70 : Colors.white24,
+                tooltip: 'Descendre',
+                onPressed: canMoveDown ? () => _moveProduct(categoryProducts, productIndex, productIndex + 1) : null,
+              ),
+            ],
+            IconButton(
+              icon: const Icon(Icons.copy, color: Colors.amber),
+              tooltip: 'Dupliquer',
+              onPressed: () => _duplicateProduct(context, product, categoryProducts),
+            ),
+            IconButton(
+              icon: const Icon(Icons.edit, color: Colors.blueAccent),
+              tooltip: 'Éditer',
+              onPressed: () => _showEditProductDialog(context, product, productsByCategory),
+            ),
+            IconButton(
+              icon: const Icon(Icons.delete, color: Colors.redAccent),
+              tooltip: 'Supprimer',
+              onPressed: () => _confirmDeleteProduct(context, product),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _ReorderCategoriesDialog extends StatefulWidget {
+  final List<String> initialCategories;
+  final bool hasCustomOrder;
+  final Future<void> Function(List<String>) onSave;
+
+  const _ReorderCategoriesDialog({
+    required this.initialCategories,
+    required this.hasCustomOrder,
+    required this.onSave,
+  });
+
+  @override
+  State<_ReorderCategoriesDialog> createState() => _ReorderCategoriesDialogState();
+}
+
+class _ReorderCategoriesDialogState extends State<_ReorderCategoriesDialog> {
+  late List<String> _orderedCategories;
+  bool _isSaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _orderedCategories = List<String>.from(widget.initialCategories);
+  }
+
+  void _move(int fromIndex, int toIndex) {
+    if (toIndex < 0 || toIndex >= _orderedCategories.length || fromIndex == toIndex) return;
+    setState(() {
+      final item = _orderedCategories.removeAt(fromIndex);
+      _orderedCategories.insert(toIndex, item);
+    });
+  }
+
+  Future<void> _save(List<String> orderToSave, String successMessage) async {
+    setState(() => _isSaving = true);
+    try {
+      await widget.onSave(orderToSave);
+      if (mounted) {
+        Navigator.of(context).pop();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(successMessage, style: const TextStyle(color: Colors.white)),
+            backgroundColor: AppTheme.emeraldGreen,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final screenSize = MediaQuery.of(context).size;
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      child: GlassContainer(
+        padding: const EdgeInsets.all(24),
+        child: Container(
+          constraints: BoxConstraints(maxWidth: 500, maxHeight: screenSize.height * 0.8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Ordre des catégories',
+                      style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close, color: Colors.white70),
+                    onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Glissez-déposez ou utilisez les flèches pour définir l\'ordre d\'apparition dans l\'application.',
+                style: TextStyle(color: Colors.white54, fontSize: 13),
+              ),
+              const SizedBox(height: 16),
+              Flexible(
+                child: ReorderableListView.builder(
+                  shrinkWrap: true,
+                  buildDefaultDragHandles: false,
+                  proxyDecorator: (child, index, animation) => Material(
+                    color: Colors.transparent,
+                    elevation: 6,
+                    shadowColor: Colors.black54,
+                    borderRadius: BorderRadius.circular(12),
+                    child: child,
+                  ),
+                  onReorder: (oldIndex, newIndex) {
+                    setState(() {
+                      if (newIndex > oldIndex) newIndex -= 1;
+                      final item = _orderedCategories.removeAt(oldIndex);
+                      _orderedCategories.insert(newIndex, item);
+                    });
+                  },
+                  itemCount: _orderedCategories.length,
+                  itemBuilder: (context, index) {
+                    final cat = _orderedCategories[index];
+                    return Card(
+                      key: ValueKey(cat),
+                      color: AppTheme.darkBackground,
+                      margin: const EdgeInsets.only(bottom: 10),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        side: const BorderSide(color: Colors.white12),
+                      ),
+                      child: ListTile(
+                        leading: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            ReorderableDragStartListener(
+                              index: index,
+                              child: const MouseRegion(
+                                cursor: SystemMouseCursors.grab,
+                                child: Icon(Icons.drag_handle, color: Colors.white54),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            CircleAvatar(
+                              radius: 12,
+                              backgroundColor: AppTheme.emeraldGreen.withValues(alpha: 0.2),
+                              child: Text(
+                                '${index + 1}',
+                                style: const TextStyle(color: AppTheme.emeraldGreen, fontSize: 12, fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                          ],
+                        ),
+                        title: Text(cat, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              icon: const Icon(Icons.arrow_upward, size: 18),
+                              color: index > 0 ? Colors.white70 : Colors.white24,
+                              onPressed: index > 0 && !_isSaving ? () => _move(index, index - 1) : null,
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.arrow_downward, size: 18),
+                              color: index < _orderedCategories.length - 1 ? Colors.white70 : Colors.white24,
+                              onPressed: index < _orderedCategories.length - 1 && !_isSaving ? () => _move(index, index + 1) : null,
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                alignment: WrapAlignment.end,
+                children: [
+                  if (widget.hasCustomOrder)
+                    TextButton(
+                      onPressed: _isSaving ? null : () => _save(const [], 'Ordre global réappliqué'),
+                      child: const Text('Réinitialiser (ordre global)', style: TextStyle(color: Colors.orangeAccent)),
+                    ),
+                  TextButton(
+                    onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
+                    child: const Text('Annuler', style: TextStyle(color: Colors.white54)),
+                  ),
+                  ElevatedButton(
+                    onPressed: _isSaving ? null : () => _save(_orderedCategories, 'Ordre des catégories enregistré'),
+                    style: ElevatedButton.styleFrom(backgroundColor: AppTheme.emeraldGreen),
+                    child: _isSaving
+                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        : const Text('Enregistrer', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                  ),
+                ],
               ),
             ],
           ),
-          const SizedBox(width: 16),
-          IconButton(
-            icon: const Icon(Icons.copy, color: Colors.amber),
-            tooltip: 'Dupliquer',
-            onPressed: () => _duplicateProduct(context, product),
-          ),
-          IconButton(
-            icon: const Icon(Icons.edit, color: Colors.blueAccent),
-            tooltip: 'Éditer',
-            onPressed: () => _showEditProductDialog(context, product),
-          ),
-          IconButton(
-            icon: const Icon(Icons.delete, color: Colors.redAccent),
-            tooltip: 'Supprimer',
-            onPressed: () => _confirmDeleteProduct(context, product),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -339,7 +864,12 @@ class RestoMenuTab extends StatelessWidget {
 class _ProductDialog extends StatefulWidget {
   final RestaurantModel restaurant;
   final ProductModel? product;
-  const _ProductDialog({required this.restaurant, this.product});
+  final Map<String, List<ProductModel>> productsByCategory;
+  const _ProductDialog({
+    required this.restaurant,
+    this.product,
+    this.productsByCategory = const {},
+  });
 
   @override
   State<_ProductDialog> createState() => _ProductDialogState();
@@ -385,6 +915,14 @@ class _ProductDialogState extends State<_ProductDialog> {
         ? FirebaseFirestore.instance.collection('products').doc(widget.product!.id)
         : FirebaseFirestore.instance.collection('products').doc();
 
+      final bool keepingSameCategory =
+          widget.product != null && widget.product!.category == _selectedCategoryName!;
+      final int? resolvedSortOrder = keepingSameCategory
+          ? widget.product!.sortOrder
+          : MenuOrderHelper.nextSortOrderForCategory(
+              widget.productsByCategory[_selectedCategoryName!] ?? const [],
+            );
+
       final newProduct = ProductModel(
         id: docRef.id,
         restaurantId: widget.restaurant.id,
@@ -399,6 +937,7 @@ class _ProductDialogState extends State<_ProductDialog> {
         isAvailable: widget.product?.isAvailable ?? true,
         linkedInventoryItemId: widget.product?.linkedInventoryItemId,
         modifierGroups: _modifierGroups,
+        sortOrder: resolvedSortOrder,
       );
 
       await docRef.set(newProduct.toJson());
