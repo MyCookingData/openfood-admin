@@ -6,6 +6,7 @@ import 'tabs/live_orders_tab.dart';
 import 'tabs/statistics_tab.dart';
 import 'tabs/restaurants/restaurants_list_tab.dart';
 import 'tabs/logistics_tab.dart';
+import 'tabs/driver_payouts_tab.dart';
 import 'tabs/users_management_tab.dart';
 import 'tabs/inventory_tab.dart';
 import 'tabs/promo_codes_tab.dart';
@@ -29,6 +30,7 @@ class _MainDashboardState extends State<MainDashboard> {
     RestaurantsListTab(),
     InventoryTab(),
     LogisticsTab(),
+    DriverPayoutsTab(),
     UsersManagementTab(),
     PromoCodesTab(),
     CarouselTab(),
@@ -42,6 +44,7 @@ class _MainDashboardState extends State<MainDashboard> {
     _NavItem(Icons.storefront, 'Restaurants'),
     _NavItem(Icons.inventory_2, 'Inventaire'),
     _NavItem(Icons.map_outlined, 'Logistique'),
+    _NavItem(Icons.payments_outlined, 'Livreurs & Paiements'),
     _NavItem(Icons.people, 'Utilisateurs'),
     _NavItem(Icons.local_offer, 'Codes Promo'),
     _NavItem(Icons.view_carousel, 'Bannières Accueil'),
@@ -87,7 +90,7 @@ class _MainDashboardState extends State<MainDashboard> {
                     child: Image.asset(
                       'assets/logo_openfood_transparent.png',
                       fit: BoxFit.contain,
-                      errorBuilder: (_, __, ___) => const Icon(Icons.restaurant_menu, color: AppTheme.emeraldGreen, size: 18),
+                      errorBuilder: (_, _, _) => const Icon(Icons.restaurant_menu, color: AppTheme.emeraldGreen, size: 18),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -201,7 +204,7 @@ class _MainDashboardState extends State<MainDashboard> {
                 child: Image.asset(
                   'assets/logo_openfood_transparent.png',
                   fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) => const Icon(Icons.restaurant_menu, color: AppTheme.emeraldGreen, size: 24),
+                  errorBuilder: (_, _, _) => const Icon(Icons.restaurant_menu, color: AppTheme.emeraldGreen, size: 24),
                 ),
               ),
               const SizedBox(width: 12),
