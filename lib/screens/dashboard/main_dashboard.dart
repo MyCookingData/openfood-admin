@@ -7,6 +7,7 @@ import 'tabs/statistics_tab.dart';
 import 'tabs/restaurants/restaurants_list_tab.dart';
 import 'tabs/logistics_tab.dart';
 import 'tabs/driver_payouts_tab.dart';
+import 'tabs/tax_assistant_tab.dart';
 import 'tabs/users_management_tab.dart';
 import 'tabs/inventory_tab.dart';
 import 'tabs/promo_codes_tab.dart';
@@ -31,6 +32,7 @@ class _MainDashboardState extends State<MainDashboard> {
     InventoryTab(),
     LogisticsTab(),
     DriverPayoutsTab(),
+    TaxAssistantTab(),
     UsersManagementTab(),
     PromoCodesTab(),
     CarouselTab(),
@@ -45,6 +47,7 @@ class _MainDashboardState extends State<MainDashboard> {
     _NavItem(Icons.inventory_2, 'Inventaire'),
     _NavItem(Icons.map_outlined, 'Logistique'),
     _NavItem(Icons.payments_outlined, 'Livreurs & Paiements'),
+    _NavItem(Icons.account_balance_outlined, 'Taxes & Fiscalité'),
     _NavItem(Icons.people, 'Utilisateurs'),
     _NavItem(Icons.local_offer, 'Codes Promo'),
     _NavItem(Icons.view_carousel, 'Bannières Accueil'),
