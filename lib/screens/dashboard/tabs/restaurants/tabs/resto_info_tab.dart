@@ -177,6 +177,16 @@ class _RestoInfoTabState extends State<RestoInfoTab> {
 
   Future<void> _submitInfo() async {
     if (_nameCtrl.text.isEmpty) return;
+    final stripeAccountId = _stripeAccCtrl.text.trim();
+    if (stripeAccountId.isNotEmpty && !DriverPayoutHelper.isValidStripeAccountId(stripeAccountId)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('ID Compte Stripe invalide : il doit commencer par acct_ (ex: acct_1Nxxxx)'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+      return;
+    }
     setState(() => _isLoading = true);
     try {
       final Map<String, dynamic> openingHoursMap = {};
@@ -198,7 +208,7 @@ class _RestoInfoTabState extends State<RestoInfoTab> {
         'facebook': _fbCtrl.text.trim(),
         'instagram': _igCtrl.text.trim(),
         'tiktok': _ttCtrl.text.trim(),
-        'stripeAccountId': _stripeAccCtrl.text.trim().isNotEmpty ? _stripeAccCtrl.text.trim() : null,
+        'stripeAccountId': stripeAccountId.isNotEmpty ? stripeAccountId : null,
         'status': _status,
         'openingHours': openingHoursMap,
         'startingPrice': startingPrice,
@@ -547,9 +557,48 @@ class _RestoInfoTabState extends State<RestoInfoTab> {
                   ),
                 ],
                 const Divider(color: Colors.white24, height: 36),
-                const Text('Paiements & Stripe', style: TextStyle(color: AppTheme.emeraldGreen, fontWeight: FontWeight.bold, fontSize: 17)),
+                ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: _stripeAccCtrl,
+                  builder: (context, value, _) {
+                    final raw = value.text.trim();
+                    final isValid = DriverPayoutHelper.isValidStripeAccountId(raw);
+                    final Color badgeColor;
+                    final String badgeText;
+                    if (raw.isEmpty) {
+                      badgeColor = Colors.orangeAccent;
+                      badgeText = 'Non configuré';
+                    } else if (isValid) {
+                      badgeColor = AppTheme.emeraldGreen;
+                      badgeText = 'Stripe Connect actif';
+                    } else {
+                      badgeColor = Colors.redAccent;
+                      badgeText = 'Format acct_... invalide';
+                    }
+                    return Wrap(
+                      spacing: 12,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        const Text('Paiements & Stripe', style: TextStyle(color: AppTheme.emeraldGreen, fontWeight: FontWeight.bold, fontSize: 17)),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: badgeColor.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: badgeColor.withValues(alpha: 0.6)),
+                          ),
+                          child: Text(badgeText, style: TextStyle(color: badgeColor, fontSize: 11, fontWeight: FontWeight.bold)),
+                        ),
+                      ],
+                    );
+                  },
+                ),
                 const SizedBox(height: 14),
-                _buildField('ID Compte Stripe (ex: acct_123...)', _stripeAccCtrl),
+                _buildField(
+                  'ID Compte Stripe Connect (ex: acct_123...)',
+                  _stripeAccCtrl,
+                  helperText: 'Réservé à l\'Admin. La part plats de chaque commande est envoyée directement sur ce compte Stripe Connect.',
+                ),
                 const Divider(color: Colors.white24, height: 36),
                 _buildOpeningHoursSection(isMobile),
                 const Divider(color: Colors.white24, height: 36),

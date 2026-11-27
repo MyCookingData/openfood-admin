@@ -1,7 +1,10 @@
+import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:http/http.dart' as http;
 import 'package:openfood_models/openfood_models.dart';
 import '../../../theme/app_theme.dart';
 import '../../../utils/csv_downloader.dart';
@@ -415,6 +418,274 @@ class _DriverPayoutsTabState extends State<DriverPayoutsTab> {
     }
   }
 
+  String _shortStripeId(String stripeId) {
+    final trimmed = stripeId.trim();
+    if (trimmed.length <= 15) return trimmed;
+    return '${trimmed.substring(0, 9)}…${trimmed.substring(trimmed.length - 4)}';
+  }
+
+  Future<void> _showEditDriverStripeDialog(
+    BuildContext context, {
+    required String driverId,
+    required String driverName,
+    String? currentStripeId,
+  }) async {
+    final controller = TextEditingController(text: currentStripeId ?? '');
+    String? errorText;
+
+    final savedValue = await showDialog<String?>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          backgroundColor: AppTheme.darkBackground,
+          title: Text('Compte Stripe — $driverName', style: const TextStyle(color: Colors.white)),
+          content: SizedBox(
+            width: 420,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Saisissez l\'ID de compte Stripe Connect du livreur (commençant par acct_). Réservé à l\'administrateur.',
+                  style: TextStyle(color: Colors.white70, fontSize: 13),
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: controller,
+                  style: const TextStyle(color: Colors.white),
+                  decoration: InputDecoration(
+                    labelText: 'ID Compte Stripe Connect (ex: acct_1Nxxxx)',
+                    labelStyle: const TextStyle(color: Colors.white54),
+                    errorText: errorText,
+                    enabledBorder: const OutlineInputBorder(borderSide: BorderSide(color: Colors.white24)),
+                    focusedBorder: const OutlineInputBorder(borderSide: BorderSide(color: AppTheme.emeraldGreen)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, null), child: const Text('Annuler')),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: AppTheme.emeraldGreen),
+              onPressed: () {
+                final val = controller.text.trim();
+                if (val.isNotEmpty && !DriverPayoutHelper.isValidStripeAccountId(val)) {
+                  setDialogState(() => errorText = 'Doit commencer par acct_ (ex: acct_1Nxxxx)');
+                  return;
+                }
+                Navigator.pop(ctx, val);
+              },
+              child: const Text('Enregistrer', style: TextStyle(color: Colors.white)),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    controller.dispose();
+    if (savedValue == null) return;
+
+    try {
+      await FirebaseFirestore.instance.collection('users').doc(driverId).update({
+        'stripeAccountId': savedValue.isNotEmpty ? savedValue : null,
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(this.context).showSnackBar(
+          SnackBar(
+            content: Text(
+              savedValue.isNotEmpty
+                  ? 'Compte Stripe enregistré pour $driverName ($savedValue).'
+                  : 'Compte Stripe retiré pour $driverName.',
+            ),
+            backgroundColor: AppTheme.emeraldGreen,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(this.context).showSnackBar(
+          SnackBar(content: Text('Erreur : $e'), backgroundColor: Colors.redAccent),
+        );
+      }
+    }
+  }
+
+  Future<void> _showAllDriversStripeDialog(BuildContext context) async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.darkBackground,
+        title: const Text('Comptes Stripe Connect — Livreurs', style: TextStyle(color: Colors.white)),
+        content: SizedBox(
+          width: 560,
+          height: 420,
+          child: StreamBuilder<QuerySnapshot>(
+            stream: _usersStream,
+            builder: (ctx, snap) {
+              if (!snap.hasData) {
+                return const Center(child: CircularProgressIndicator(color: AppTheme.emeraldGreen));
+              }
+              final drivers = snap.data!.docs
+                  .map((d) {
+                    final m = Map<String, dynamic>.from(d.data() as Map);
+                    m['id'] = d.id;
+                    return m;
+                  })
+                  .where((m) => (m['role'] ?? '').toString().toLowerCase() == 'livreur')
+                  .toList()
+                ..sort((a, b) => (a['name'] ?? '').toString().toLowerCase().compareTo((b['name'] ?? '').toString().toLowerCase()));
+
+              if (drivers.isEmpty) {
+                return const Center(
+                  child: Text('Aucun livreur enregistré.', style: TextStyle(color: Colors.white70)),
+                );
+              }
+
+              return ListView.separated(
+                itemCount: drivers.length,
+                separatorBuilder: (_, _) => const Divider(color: Colors.white12),
+                itemBuilder: (ctx, idx) {
+                  final d = drivers[idx];
+                  final uid = d['id'].toString();
+                  final name = (d['name'] ?? '').toString().trim().isNotEmpty ? d['name'].toString().trim() : 'Livreur';
+                  final contact = (d['phone'] ?? d['email'] ?? '').toString();
+                  final stripeId = d['stripeAccountId']?.toString().trim() ?? '';
+                  final isValid = DriverPayoutHelper.isValidStripeAccountId(stripeId);
+
+                  return ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: CircleAvatar(
+                      backgroundColor: (isValid ? AppTheme.emeraldGreen : Colors.orangeAccent).withValues(alpha: 0.2),
+                      child: Icon(Icons.delivery_dining, color: isValid ? AppTheme.emeraldGreen : Colors.orangeAccent, size: 20),
+                    ),
+                    title: Text(name, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                    subtitle: Text(
+                      isValid ? '$stripeId${contact.isNotEmpty ? ' • $contact' : ''}' : 'Stripe non configuré${contact.isNotEmpty ? ' • $contact' : ''}',
+                      style: TextStyle(color: isValid ? AppTheme.emeraldGreen : Colors.white54, fontSize: 12),
+                    ),
+                    trailing: OutlinedButton.icon(
+                      onPressed: () => _showEditDriverStripeDialog(
+                        context,
+                        driverId: uid,
+                        driverName: name,
+                        currentStripeId: stripeId,
+                      ),
+                      icon: const Icon(Icons.edit, size: 15),
+                      label: Text(isValid ? 'Modifier' : 'Configurer'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: isValid ? Colors.white70 : Colors.orangeAccent,
+                        side: BorderSide(color: isValid ? Colors.white24 : Colors.orangeAccent),
+                      ),
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Fermer')),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _payOrdersViaStripe(
+    BuildContext context, {
+    required String driverId,
+    required String driverName,
+    required String? stripeAccountId,
+    required List<OrderModel> unpaidOrders,
+  }) async {
+    if (unpaidOrders.isEmpty) return;
+
+    if (stripeAccountId == null || !DriverPayoutHelper.isValidStripeAccountId(stripeAccountId)) {
+      await _showEditDriverStripeDialog(
+        context,
+        driverId: driverId,
+        driverName: driverName,
+        currentStripeId: stripeAccountId,
+      );
+      return;
+    }
+
+    double totalEur = 0.0;
+    for (final order in unpaidOrders) {
+      totalEur += DriverPayoutHelper.resolveOrderPayout(order);
+    }
+    totalEur = DriverPayoutHelper.roundCurrency(totalEur);
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.darkBackground,
+        title: const Text('Confirmer le virement Stripe', style: TextStyle(color: Colors.white)),
+        content: Text(
+          'Envoyer un virement Stripe Connect de ${_formatEuro(totalEur)} à $driverName ?\n\n'
+          'Compte destination : $stripeAccountId\n'
+          'Nombre de course(s) : ${unpaidOrders.length}',
+          style: const TextStyle(color: Colors.white70),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(backgroundColor: AppTheme.emeraldGreen),
+            onPressed: () => Navigator.pop(ctx, true),
+            icon: const Icon(Icons.payments_outlined, size: 17, color: Colors.white),
+            label: const Text('Envoyer le virement', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    setState(() => _isBatchUpdating = true);
+    try {
+      final token = await FirebaseAuth.instance.currentUser?.getIdToken(true);
+      if (token == null || token.isEmpty) {
+        throw Exception('Session expirée. Veuillez vous reconnecter.');
+      }
+
+      final response = await http.post(
+        Uri.parse('https://openfood.fr/api/pay_driver_stripe.php'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $token',
+          'X-Firebase-Token': token,
+        },
+        body: jsonEncode({
+          'driverId': driverId,
+          'orderIds': unpaidOrders.map((o) => o.id).toList(),
+        }),
+      );
+
+      final Map<String, dynamic> resData = jsonDecode(response.body) as Map<String, dynamic>;
+      if (response.statusCode != 200 || resData['success'] != true) {
+        throw Exception(resData['error'] ?? 'Erreur virement Stripe (Code ${response.statusCode})');
+      }
+
+      final transferId = resData['transferId']?.toString() ?? '';
+      if (mounted) {
+        ScaffoldMessenger.of(this.context).showSnackBar(
+          SnackBar(
+            content: Text('Virement Stripe envoyé ($transferId) : ${_formatEuro(totalEur)} vers $stripeAccountId.'),
+            backgroundColor: AppTheme.emeraldGreen,
+            duration: const Duration(seconds: 5),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(this.context).showSnackBar(
+          SnackBar(content: Text('Erreur : $e'), backgroundColor: Colors.redAccent, duration: const Duration(seconds: 6)),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isBatchUpdating = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
@@ -654,6 +925,16 @@ class _DriverPayoutsTabState extends State<DriverPayoutsTab> {
             spacing: 10,
             runSpacing: 8,
             children: [
+              OutlinedButton.icon(
+                onPressed: () => _showAllDriversStripeDialog(context),
+                icon: const Icon(Icons.account_balance_wallet, size: 18),
+                label: const Text('Comptes Stripe'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.lightBlueAccent,
+                  side: const BorderSide(color: Colors.lightBlueAccent),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                ),
+              ),
               OutlinedButton.icon(
                 onPressed: driverRows.isEmpty
                     ? null
@@ -1028,6 +1309,8 @@ class _DriverPayoutsTabState extends State<DriverPayoutsTab> {
     if (isMobile) {
       return Column(
         children: rows.map((row) {
+          final hasValidStripe = DriverPayoutHelper.isValidStripeAccountId(row.stripeAccountId);
+          final unpaidOrders = row.deliveredOrders.where((o) => !o.driverPaid).toList();
           return Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: GlassContainer(
@@ -1057,6 +1340,49 @@ class _DriverPayoutsTabState extends State<DriverPayoutsTab> {
                       ),
                     ],
                   ),
+                  const SizedBox(height: 8),
+                  InkWell(
+                    onTap: () => _showEditDriverStripeDialog(
+                      context,
+                      driverId: row.driverId,
+                      driverName: row.driverName,
+                      currentStripeId: row.stripeAccountId,
+                    ),
+                    borderRadius: BorderRadius.circular(8),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: (hasValidStripe ? Colors.lightBlueAccent : Colors.orangeAccent).withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: (hasValidStripe ? Colors.lightBlueAccent : Colors.orangeAccent).withValues(alpha: 0.5),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.payments_outlined,
+                            size: 15,
+                            color: hasValidStripe ? Colors.lightBlueAccent : Colors.orangeAccent,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            hasValidStripe
+                                ? 'Stripe : ${_shortStripeId(row.stripeAccountId!)}'
+                                : 'Configurer Stripe (acct_...)',
+                            style: TextStyle(
+                              color: hasValidStripe ? Colors.lightBlueAccent : Colors.orangeAccent,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Icon(Icons.edit, size: 13, color: hasValidStripe ? Colors.lightBlueAccent : Colors.orangeAccent),
+                        ],
+                      ),
+                    ),
+                  ),
                   const SizedBox(height: 10),
                   Wrap(
                     spacing: 16,
@@ -1070,8 +1396,10 @@ class _DriverPayoutsTabState extends State<DriverPayoutsTab> {
                     ],
                   ),
                   const SizedBox(height: 10),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    alignment: WrapAlignment.end,
                     children: [
                       TextButton(
                         onPressed: () => setState(() {
@@ -1080,13 +1408,33 @@ class _DriverPayoutsTabState extends State<DriverPayoutsTab> {
                         }),
                         child: const Text('Détail'),
                       ),
-                      const SizedBox(width: 8),
-                      if (row.unpaidOrdersCount > 0)
-                        ElevatedButton(
-                          style: ElevatedButton.styleFrom(backgroundColor: AppTheme.emeraldGreen),
+                      if (row.unpaidOrdersCount > 0) ...[
+                        OutlinedButton(
                           onPressed: _isBatchUpdating ? null : () => _markDriverOrdersPaid(context, row),
-                          child: const Text('Marquer soldé', style: TextStyle(color: Colors.white)),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.white70,
+                            side: const BorderSide(color: Colors.white24),
+                          ),
+                          child: const Text('Soldé (manuel)'),
                         ),
+                        ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(backgroundColor: AppTheme.emeraldGreen),
+                          onPressed: _isBatchUpdating
+                              ? null
+                              : () => _payOrdersViaStripe(
+                                    context,
+                                    driverId: row.driverId,
+                                    driverName: row.driverName,
+                                    stripeAccountId: row.stripeAccountId,
+                                    unpaidOrders: unpaidOrders,
+                                  ),
+                          icon: const Icon(Icons.payments_outlined, size: 16, color: Colors.white),
+                          label: Text(
+                            hasValidStripe ? 'Payer via Stripe' : 'Configurer Stripe',
+                            style: const TextStyle(color: Colors.white),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ],
@@ -1124,10 +1472,13 @@ class _DriverPayoutsTabState extends State<DriverPayoutsTab> {
           DataColumn(label: Text('Montant dû', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.bold)), numeric: true),
           DataColumn(label: Text('Déjà payé', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.bold)), numeric: true),
           DataColumn(label: Text('Reste à payer', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.bold)), numeric: true),
+          DataColumn(label: Text('Compte Stripe', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.bold))),
           DataColumn(label: Text('Actions', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.bold))),
         ],
         rows: [
           ...rows.map((row) {
+            final hasValidStripe = DriverPayoutHelper.isValidStripeAccountId(row.stripeAccountId);
+            final unpaidOrders = row.deliveredOrders.where((o) => !o.driverPaid).toList();
             return DataRow(
               cells: [
                 DataCell(
@@ -1163,6 +1514,46 @@ class _DriverPayoutsTabState extends State<DriverPayoutsTab> {
                   ),
                 ),
                 DataCell(
+                  InkWell(
+                    onTap: () => _showEditDriverStripeDialog(
+                      context,
+                      driverId: row.driverId,
+                      driverName: row.driverName,
+                      currentStripeId: row.stripeAccountId,
+                    ),
+                    borderRadius: BorderRadius.circular(8),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: (hasValidStripe ? Colors.lightBlueAccent : Colors.orangeAccent).withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: (hasValidStripe ? Colors.lightBlueAccent : Colors.orangeAccent).withValues(alpha: 0.5),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            hasValidStripe ? _shortStripeId(row.stripeAccountId!) : 'Configurer',
+                            style: TextStyle(
+                              color: hasValidStripe ? Colors.lightBlueAccent : Colors.orangeAccent,
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(
+                            Icons.edit,
+                            size: 13,
+                            color: hasValidStripe ? Colors.lightBlueAccent : Colors.orangeAccent,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                DataCell(
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -1173,17 +1564,37 @@ class _DriverPayoutsTabState extends State<DriverPayoutsTab> {
                         }),
                         child: const Text('Détail'),
                       ),
-                      const SizedBox(width: 6),
-                      if (row.unpaidOrdersCount > 0)
-                        ElevatedButton(
+                      const SizedBox(width: 4),
+                      if (row.unpaidOrdersCount > 0) ...[
+                        ElevatedButton.icon(
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: AppTheme.emeraldGreen,
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            backgroundColor: hasValidStripe ? AppTheme.emeraldGreen : Colors.orangeAccent,
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                           ),
-                          onPressed: _isBatchUpdating ? null : () => _markDriverOrdersPaid(context, row),
-                          child: const Text('Marquer soldé', style: TextStyle(color: Colors.white, fontSize: 12)),
-                        )
-                      else
+                          onPressed: _isBatchUpdating
+                              ? null
+                              : () => _payOrdersViaStripe(
+                                    context,
+                                    driverId: row.driverId,
+                                    driverName: row.driverName,
+                                    stripeAccountId: row.stripeAccountId,
+                                    unpaidOrders: unpaidOrders,
+                                  ),
+                          icon: const Icon(Icons.payments_outlined, size: 15, color: Colors.white),
+                          label: Text(
+                            hasValidStripe ? 'Payer Stripe' : 'Stripe',
+                            style: const TextStyle(color: Colors.white, fontSize: 12),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Tooltip(
+                          message: 'Marquer soldé manuellement sans virement Stripe',
+                          child: TextButton(
+                            onPressed: _isBatchUpdating ? null : () => _markDriverOrdersPaid(context, row),
+                            child: const Text('Manuel', style: TextStyle(color: Colors.white54, fontSize: 11)),
+                          ),
+                        ),
+                      ] else
                         _statusPill('Soldé', AppTheme.emeraldGreen),
                     ],
                   ),
@@ -1200,6 +1611,7 @@ class _DriverPayoutsTabState extends State<DriverPayoutsTab> {
               DataCell(Text(_formatEuro(DriverPayoutHelper.roundCurrency(sumDue)), style: const TextStyle(color: AppTheme.emeraldGreen, fontWeight: FontWeight.bold))),
               DataCell(Text(_formatEuro(DriverPayoutHelper.roundCurrency(sumPaid)), style: const TextStyle(color: Colors.lightBlueAccent, fontWeight: FontWeight.bold))),
               DataCell(Text(_formatEuro(DriverPayoutHelper.roundCurrency(sumUnpaid)), style: const TextStyle(color: Colors.orangeAccent, fontWeight: FontWeight.bold))),
+              const DataCell(SizedBox.shrink()),
               const DataCell(SizedBox.shrink()),
             ],
           ),
@@ -1378,6 +1790,8 @@ class _DriverPayoutsTabState extends State<DriverPayoutsTab> {
             driverProfiles: usersById,
             fallbackOrderName: order.driverName,
           );
+          final driverStripeId = usersById[dId]?['stripeAccountId']?.toString().trim();
+          final hasValidStripe = DriverPayoutHelper.isValidStripeAccountId(driverStripeId);
           final payout = DriverPayoutHelper.resolveOrderPayout(order);
           final shortId = order.id.length > 6 ? order.id.substring(0, 6).toUpperCase() : order.id.toUpperCase();
 
@@ -1392,7 +1806,12 @@ class _DriverPayoutsTabState extends State<DriverPayoutsTab> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text('#$shortId • ${_formatDateTime(date)}', style: const TextStyle(color: Colors.white54, fontSize: 12)),
-                      _statusPill(order.driverPaid ? 'Payé' : 'À payer', order.driverPaid ? AppTheme.emeraldGreen : Colors.orangeAccent),
+                      _statusPill(
+                        order.driverPaid
+                            ? (order.driverStripeTransferId != null ? 'Stripe' : 'Payé')
+                            : 'À payer',
+                        order.driverPaid ? AppTheme.emeraldGreen : Colors.orangeAccent,
+                      ),
                     ],
                   ),
                   const SizedBox(height: 6),
@@ -1418,15 +1837,33 @@ class _DriverPayoutsTabState extends State<DriverPayoutsTab> {
                       ),
                     ],
                   ),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton(
-                      onPressed: () => _toggleOrderPaid(order, !order.driverPaid),
-                      child: Text(
-                        order.driverPaid ? 'Annuler paiement' : 'Marquer payé',
-                        style: TextStyle(color: order.driverPaid ? Colors.orangeAccent : AppTheme.emeraldGreen),
+                  Wrap(
+                    spacing: 8,
+                    alignment: WrapAlignment.end,
+                    children: [
+                      if (!order.driverPaid && hasValidStripe)
+                        ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(backgroundColor: AppTheme.emeraldGreen),
+                          onPressed: _isBatchUpdating
+                              ? null
+                              : () => _payOrdersViaStripe(
+                                    context,
+                                    driverId: dId,
+                                    driverName: driverName,
+                                    stripeAccountId: driverStripeId,
+                                    unpaidOrders: [order],
+                                  ),
+                          icon: const Icon(Icons.payments_outlined, size: 15, color: Colors.white),
+                          label: const Text('Payer Stripe', style: TextStyle(color: Colors.white, fontSize: 12)),
+                        ),
+                      TextButton(
+                        onPressed: () => _toggleOrderPaid(order, !order.driverPaid),
+                        child: Text(
+                          order.driverPaid ? 'Annuler paiement' : 'Marquer payé',
+                          style: TextStyle(color: order.driverPaid ? Colors.orangeAccent : Colors.white70),
+                        ),
                       ),
-                    ),
+                    ],
                   ),
                 ],
               ),
@@ -1460,6 +1897,8 @@ class _DriverPayoutsTabState extends State<DriverPayoutsTab> {
                 driverProfiles: usersById,
                 fallbackOrderName: order.driverName,
               );
+              final driverStripeId = usersById[dId]?['stripeAccountId']?.toString().trim();
+              final hasValidStripe = DriverPayoutHelper.isValidStripeAccountId(driverStripeId);
               final payout = DriverPayoutHelper.resolveOrderPayout(order);
               final shortId = order.id.length > 6 ? order.id.substring(0, 6).toUpperCase() : order.id.toUpperCase();
 
@@ -1490,22 +1929,51 @@ class _DriverPayoutsTabState extends State<DriverPayoutsTab> {
                     ),
                   ),
                   DataCell(
-                    _statusPill(
-                      order.driverPaid ? 'Payé' : 'À payer',
-                      order.driverPaid ? AppTheme.emeraldGreen : Colors.orangeAccent,
+                    Tooltip(
+                      message: order.driverStripeTransferId ?? '',
+                      child: _statusPill(
+                        order.driverPaid
+                            ? (order.driverStripeTransferId != null ? 'Stripe' : 'Payé')
+                            : 'À payer',
+                        order.driverPaid ? AppTheme.emeraldGreen : Colors.orangeAccent,
+                      ),
                     ),
                   ),
                   DataCell(
-                    TextButton(
-                      onPressed: () => _toggleOrderPaid(order, !order.driverPaid),
-                      child: Text(
-                        order.driverPaid ? 'Annuler' : 'Marquer payé',
-                        style: TextStyle(
-                          color: order.driverPaid ? Colors.orangeAccent : AppTheme.emeraldGreen,
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (!order.driverPaid && hasValidStripe) ...[
+                          ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppTheme.emeraldGreen,
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            ),
+                            onPressed: _isBatchUpdating
+                                ? null
+                                : () => _payOrdersViaStripe(
+                                      context,
+                                      driverId: dId,
+                                      driverName: driverName,
+                                      stripeAccountId: driverStripeId,
+                                      unpaidOrders: [order],
+                                    ),
+                            child: const Text('Payer Stripe', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
+                          ),
+                          const SizedBox(width: 4),
+                        ],
+                        TextButton(
+                          onPressed: () => _toggleOrderPaid(order, !order.driverPaid),
+                          child: Text(
+                            order.driverPaid ? 'Annuler' : 'Marquer payé',
+                            style: TextStyle(
+                              color: order.driverPaid ? Colors.orangeAccent : AppTheme.emeraldGreen,
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                         ),
-                      ),
+                      ],
                     ),
                   ),
                 ],

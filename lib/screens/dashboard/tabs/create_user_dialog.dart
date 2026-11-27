@@ -19,11 +19,22 @@ class _CreateUserDialogState extends State<CreateUserDialog> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _phoneController = TextEditingController();
+  final _stripeAccountController = TextEditingController();
   
   String _selectedRole = 'restaurant_owner';
   String? _selectedRestaurantId;
   bool _isLoading = false;
   String? _errorMessage;
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
+    _phoneController.dispose();
+    _stripeAccountController.dispose();
+    super.dispose();
+  }
 
   Future<void> _createAccount() async {
     if (!_formKey.currentState!.validate()) return;
@@ -33,6 +44,11 @@ class _CreateUserDialogState extends State<CreateUserDialog> {
     }
     if (_selectedRole == 'livreur' && _phoneController.text.trim().isEmpty) {
       setState(() => _errorMessage = "Le numéro de téléphone est requis pour un livreur.");
+      return;
+    }
+    final stripeAccountId = _stripeAccountController.text.trim();
+    if (_selectedRole == 'livreur' && stripeAccountId.isNotEmpty && !DriverPayoutHelper.isValidStripeAccountId(stripeAccountId)) {
+      setState(() => _errorMessage = "L'ID Compte Stripe doit commencer par acct_ (ex: acct_1Nxxxx).");
       return;
     }
 
@@ -65,6 +81,7 @@ class _CreateUserDialogState extends State<CreateUserDialog> {
         role: _selectedRole,
         restaurantId: _selectedRole == 'restaurant_owner' ? _selectedRestaurantId : null,
         phone: _selectedRole == 'livreur' ? _phoneController.text.trim() : null,
+        stripeAccountId: (_selectedRole == 'livreur' && stripeAccountId.isNotEmpty) ? stripeAccountId : null,
         createdAt: DateTime.now(),
       );
 
@@ -183,6 +200,20 @@ class _CreateUserDialogState extends State<CreateUserDialog> {
                   _buildRestaurantDropdown(),
                 ] else if (_selectedRole == 'livreur') ...[
                   _buildTextField('Numéro de téléphone', _phoneController, Icons.phone),
+                  const SizedBox(height: 16),
+                  _buildTextField(
+                    'ID Compte Stripe Connect (optionnel, ex: acct_123...)',
+                    _stripeAccountController,
+                    Icons.payments_outlined,
+                    requiredField: false,
+                    extraValidator: (val) {
+                      final trimmed = val?.trim() ?? '';
+                      if (trimmed.isNotEmpty && !DriverPayoutHelper.isValidStripeAccountId(trimmed)) {
+                        return 'Format invalide : doit commencer par acct_';
+                      }
+                      return null;
+                    },
+                  ),
                 ],
                 const SizedBox(height: 32),
                 SizedBox(
@@ -208,12 +239,22 @@ class _CreateUserDialogState extends State<CreateUserDialog> {
   );
 }
 
-  Widget _buildTextField(String label, TextEditingController controller, IconData icon, {bool obscure = false}) {
+  Widget _buildTextField(
+    String label,
+    TextEditingController controller,
+    IconData icon, {
+    bool obscure = false,
+    bool requiredField = true,
+    String? Function(String?)? extraValidator,
+  }) {
     return TextFormField(
       controller: controller,
       obscureText: obscure,
       style: const TextStyle(color: Colors.white),
-      validator: (val) => val == null || val.isEmpty ? 'Champ requis' : null,
+      validator: (val) {
+        if (requiredField && (val == null || val.isEmpty)) return 'Champ requis';
+        return extraValidator?.call(val);
+      },
       decoration: InputDecoration(
         labelText: label,
         labelStyle: const TextStyle(color: Colors.white54),

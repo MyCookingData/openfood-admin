@@ -123,32 +123,15 @@ class RestaurantsListTab extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(height: 12),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    resto.name,
-                                    style: const TextStyle(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.white,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                                Row(
-                                  children: [
-                                    const Icon(Icons.star, color: Colors.amber, size: 16),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      resto.rating.toStringAsFixed(1),
-                                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                                    ),
-                                  ],
-                                ),
-                              ],
+                            Text(
+                              resto.name,
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                             const SizedBox(height: 8),
                             Row(
@@ -217,10 +200,34 @@ class _AddRestaurantDialogState extends State<_AddRestaurantDialog> {
   final _zoneCtrl = TextEditingController(text: 'Schoelcher');
   final _latCtrl = TextEditingController();
   final _lngCtrl = TextEditingController();
+  final _stripeAccCtrl = TextEditingController();
   bool _isLoading = false;
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _imgCtrl.dispose();
+    _typeCtrl.dispose();
+    _zoneCtrl.dispose();
+    _latCtrl.dispose();
+    _lngCtrl.dispose();
+    _stripeAccCtrl.dispose();
+    super.dispose();
+  }
 
   Future<void> _submit() async {
     if (_nameCtrl.text.isEmpty) return;
+
+    final stripeAccountId = _stripeAccCtrl.text.trim();
+    if (stripeAccountId.isNotEmpty && !DriverPayoutHelper.isValidStripeAccountId(stripeAccountId)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('ID Compte Stripe invalide : il doit commencer par acct_ (ex: acct_1Nxxxx)'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+      return;
+    }
 
     setState(() => _isLoading = true);
     try {
@@ -238,6 +245,7 @@ class _AddRestaurantDialogState extends State<_AddRestaurantDialog> {
         facebook: '',
         instagram: '',
         tiktok: '',
+        stripeAccountId: stripeAccountId.isNotEmpty ? stripeAccountId : null,
       );
       await docRef.set(newResto.toJson());
       if (!mounted) return;
@@ -283,6 +291,7 @@ class _AddRestaurantDialogState extends State<_AddRestaurantDialog> {
                   Expanded(child: _buildField('Longitude', _lngCtrl)),
                 ],
               ),
+              _buildField('ID Compte Stripe Connect (optionnel, ex: acct_123...)', _stripeAccCtrl),
             ],
           ),
         ),

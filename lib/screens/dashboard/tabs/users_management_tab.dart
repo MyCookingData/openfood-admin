@@ -110,6 +110,29 @@ class UsersManagementTab extends StatelessWidget {
                                                 decoration: BoxDecoration(color: Colors.redAccent.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(4)),
                                                 child: const Text('DÉSACTIVÉ', style: TextStyle(color: Colors.redAccent, fontSize: 10, fontWeight: FontWeight.bold)),
                                               ),
+                                            if (user.role.toLowerCase() == 'livreur')
+                                              Container(
+                                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                decoration: BoxDecoration(
+                                                  color: (DriverPayoutHelper.isValidStripeAccountId(user.stripeAccountId)
+                                                          ? AppTheme.emeraldGreen
+                                                          : Colors.orangeAccent)
+                                                      .withValues(alpha: 0.16),
+                                                  borderRadius: BorderRadius.circular(4),
+                                                ),
+                                                child: Text(
+                                                  DriverPayoutHelper.isValidStripeAccountId(user.stripeAccountId)
+                                                      ? 'Stripe Connect OK'
+                                                      : 'Stripe non configuré',
+                                                  style: TextStyle(
+                                                    color: DriverPayoutHelper.isValidStripeAccountId(user.stripeAccountId)
+                                                        ? AppTheme.emeraldGreen
+                                                        : Colors.orangeAccent,
+                                                    fontSize: 10,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                                ),
+                                              ),
                                           ],
                                         ),
                                         const SizedBox(height: 2),
@@ -299,6 +322,10 @@ class _UserDetailsDialog extends StatelessWidget {
                           _buildMetricRow('Total dépensé', '${orders.fold<double>(0, (total, item) => total + item.totalAmount).toStringAsFixed(2)} €'),
                           const SizedBox(height: 6),
                           _buildMetricRow('Nombre de commandes', '${orders.length}'),
+                          if (user.role.toLowerCase() == 'livreur') ...[
+                            const Divider(color: Colors.white24, height: 24),
+                            _DriverStripeConfigSection(user: user),
+                          ],
                         ],
                       );
                     }
@@ -379,6 +406,10 @@ class _UserDetailsDialog extends StatelessWidget {
                               _buildMetricRow('Total dépensé', '${orders.fold<double>(0, (total, item) => total + item.totalAmount).toStringAsFixed(2)} €'),
                               const SizedBox(height: 8),
                               _buildMetricRow('Nombre de commandes', '${orders.length}'),
+                              if (user.role.toLowerCase() == 'livreur') ...[
+                                const Divider(color: Colors.white24, height: 24),
+                                _DriverStripeConfigSection(user: user),
+                              ],
                             ],
                           ),
                         ),
@@ -460,5 +491,109 @@ class _UserDetailsDialog extends StatelessWidget {
         if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erreur: $e')));
       }
     }
+  }
+}
+
+class _DriverStripeConfigSection extends StatefulWidget {
+  final UserModel user;
+  const _DriverStripeConfigSection({required this.user});
+
+  @override
+  State<_DriverStripeConfigSection> createState() => _DriverStripeConfigSectionState();
+}
+
+class _DriverStripeConfigSectionState extends State<_DriverStripeConfigSection> {
+  late TextEditingController _ctrl;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = TextEditingController(text: widget.user.stripeAccountId ?? '');
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final val = _ctrl.text.trim();
+    if (val.isNotEmpty && !DriverPayoutHelper.isValidStripeAccountId(val)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('ID Compte Stripe invalide : il doit commencer par acct_ (ex: acct_1Nxxxx)'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+      return;
+    }
+
+    setState(() => _saving = true);
+    try {
+      await FirebaseFirestore.instance.collection('users').doc(widget.user.id).update({
+        'stripeAccountId': val.isNotEmpty ? val : null,
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(val.isNotEmpty
+                ? 'Compte Stripe Connect enregistré pour ${widget.user.name}.'
+                : 'Compte Stripe Connect retiré.'),
+            backgroundColor: AppTheme.emeraldGreen,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erreur : $e'), backgroundColor: Colors.redAccent),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Paiements & Stripe Connect',
+          style: TextStyle(color: AppTheme.emeraldGreen, fontSize: 15, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _ctrl,
+          style: const TextStyle(color: Colors.white, fontSize: 13),
+          decoration: const InputDecoration(
+            labelText: 'ID Compte Stripe (acct_...)',
+            labelStyle: TextStyle(color: Colors.white54, fontSize: 12),
+            isDense: true,
+            enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: Colors.white24)),
+            focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.emeraldGreen)),
+          ),
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          width: double.infinity,
+          child: ElevatedButton.icon(
+            onPressed: _saving ? null : _save,
+            icon: _saving
+                ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                : const Icon(Icons.save, size: 15),
+            label: const Text('Enregistrer ID Stripe', style: TextStyle(fontSize: 12)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.emeraldGreen,
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(vertical: 10),
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }
