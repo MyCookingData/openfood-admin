@@ -324,7 +324,10 @@ class _DriverPayoutsTabState extends State<DriverPayoutsTab> {
     OrderModel order,
     String driverDisplayName,
   ) async {
-    final formulaPayout = DriverPayoutHelper.calculatePayout(order.totalAmount);
+    final formulaPayout = DriverPayoutHelper.calculatePayout(order.deliveryFee);
+    final defaultDetail = order.deliveryFee != null
+        ? '100 % des frais de livraison'
+        : 'repli ancien : frais de livraison non enregistrés';
     final currentPayout = DriverPayoutHelper.resolveOrderPayout(order);
     final controller = TextEditingController(text: currentPayout.toStringAsFixed(2));
     final shortId = order.id.length > 6 ? order.id.substring(0, 6).toUpperCase() : order.id.toUpperCase();
@@ -341,7 +344,7 @@ class _DriverPayoutsTabState extends State<DriverPayoutsTab> {
             Text('$driverDisplayName • ${order.restaurantName}', style: const TextStyle(color: Colors.white70, fontSize: 13)),
             const SizedBox(height: 6),
             Text(
-              'Formule par défaut : ${_formatEuro(formulaPayout)} (2,50 € + 10 % de ${_formatEuro(order.totalAmount)})',
+              'Barème par défaut : ${_formatEuro(formulaPayout)} ($defaultDetail)',
               style: const TextStyle(color: Colors.white54, fontSize: 12),
             ),
             const SizedBox(height: 16),
@@ -938,7 +941,7 @@ class _DriverPayoutsTabState extends State<DriverPayoutsTab> {
               ),
               const SizedBox(height: 4),
               const Text(
-                'Barème : 2,50 € + 10 % / course (ajustable par commande)',
+                'Barème : 100 % des frais de livraison / course (ajustable par commande)',
                 style: TextStyle(color: Colors.white54, fontSize: 13),
               ),
             ],

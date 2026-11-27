@@ -331,6 +331,16 @@ class _RestoInfoTabState extends State<RestoInfoTab> {
     );
   }
 
+  void _applyDefaultOpenFoodRule() {
+    setState(() {
+      _feeShareMode = FeeShareModes.commission;
+      _commissionPercentCtrl.text = '22';
+      _commissionFixedCtrl.text = '0';
+      _stripeFeeMode = StripeFeeModes.platform;
+      _restaurantReceivesDeliveryFee = false;
+    });
+  }
+
   String _formatEuro(double value) => '${value.toStringAsFixed(2).replaceAll('.', ',')} €';
 
   Widget _buildFeeSharingRuleSection(bool isMobile) {
@@ -369,14 +379,40 @@ class _RestoInfoTabState extends State<RestoInfoTab> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Icon(Icons.account_balance_wallet_outlined, color: AppTheme.emeraldGreen, size: 20),
-              SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Règle de partage des frais (Admin uniquement)',
-                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
+              const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.account_balance_wallet_outlined, color: AppTheme.emeraldGreen, size: 20),
+                      SizedBox(width: 8),
+                      Text(
+                        'Règle de partage des frais (Admin uniquement)',
+                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
+                      ),
+                    ],
+                  ),
+                  SizedBox(height: 4),
+                  Text(
+                    'Barème standard : Panier 22 % OpenFood / 78 % Restaurateur • Service 100 % OpenFood • Livraison 100 % Livreur',
+                    style: TextStyle(color: Colors.white60, fontSize: 12),
+                  ),
+                ],
+              ),
+              OutlinedButton.icon(
+                onPressed: _applyDefaultOpenFoodRule,
+                icon: const Icon(Icons.restore, size: 16, color: AppTheme.emeraldGreen),
+                label: const Text('Barème standard (22 % / 78 %)', style: TextStyle(fontSize: 12, color: Colors.white)),
+                style: OutlinedButton.styleFrom(
+                  side: BorderSide(color: AppTheme.emeraldGreen.withValues(alpha: 0.5)),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 ),
               ),
             ],
@@ -384,6 +420,7 @@ class _RestoInfoTabState extends State<RestoInfoTab> {
           const SizedBox(height: 14),
           DropdownButtonFormField<String>(
             initialValue: _feeShareMode,
+            isExpanded: true,
             dropdownColor: AppTheme.darkBackground,
             style: const TextStyle(color: Colors.white, fontSize: 14),
             decoration: const InputDecoration(
@@ -394,16 +431,16 @@ class _RestoInfoTabState extends State<RestoInfoTab> {
             ),
             items: const [
               DropdownMenuItem(
-                value: FeeShareModes.foodOnly,
-                child: Text('Part plats standard (OpenFood garde livraison & service)'),
+                value: FeeShareModes.commission,
+                child: Text('Commission OpenFood sur panier sans frais (standard : 22 % / 78 %)', overflow: TextOverflow.ellipsis),
               ),
               DropdownMenuItem(
-                value: FeeShareModes.commission,
-                child: Text('Part plats moins commission OpenFood'),
+                value: FeeShareModes.foodOnly,
+                child: Text('100 % du panier sans frais au restaurant (0 % commission)', overflow: TextOverflow.ellipsis),
               ),
               DropdownMenuItem(
                 value: FeeShareModes.fullTotal,
-                child: Text('100 % du total commande reversé au restaurant'),
+                child: Text('100 % du total commande reversé au restaurant', overflow: TextOverflow.ellipsis),
               ),
             ],
             onChanged: (val) {
@@ -511,7 +548,7 @@ class _RestoInfoTabState extends State<RestoInfoTab> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'Aperçu en direct • Simulation (Plats 25,00 € + Livraison 3,50 € + Service 1,25 € = 29,75 €)',
+                  'Aperçu en direct • Simulation (Plats 25,00 € + Service 1,25 € + Livraison 3,50 € = 29,75 €)',
                   style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 8),
@@ -524,12 +561,21 @@ class _RestoInfoTabState extends State<RestoInfoTab> {
                       style: const TextStyle(color: AppTheme.emeraldGreen, fontWeight: FontWeight.bold, fontSize: 13.5),
                     ),
                     Text(
-                      'Part OpenFood : ${_formatEuro(preview.platformShareAmount)}',
+                      'Part OpenFood (net) : ${_formatEuro(preview.openFoodNetShare)}',
                       style: const TextStyle(color: Colors.lightBlueAccent, fontWeight: FontWeight.bold, fontSize: 13.5),
+                    ),
+                    Text(
+                      'Part Livreur (livraison) : ${_formatEuro(preview.driverDeliveryShare)}',
+                      style: const TextStyle(color: Colors.orangeAccent, fontWeight: FontWeight.bold, fontSize: 13.5),
                     ),
                     if (preview.commissionAmount > 0)
                       Text(
-                        'Commission : ${_formatEuro(preview.commissionAmount)}',
+                        'Commission plats : ${_formatEuro(preview.commissionAmount)}',
+                        style: const TextStyle(color: Colors.white70, fontSize: 12.5),
+                      ),
+                    if (_feeShareMode != FeeShareModes.fullTotal && preview.serviceFees > 0)
+                      Text(
+                        'Frais service (OpenFood) : ${_formatEuro(preview.serviceFees)}',
                         style: const TextStyle(color: Colors.white70, fontSize: 12.5),
                       ),
                     if (preview.restaurantStripeFee > 0)
@@ -538,6 +584,11 @@ class _RestoInfoTabState extends State<RestoInfoTab> {
                         style: const TextStyle(color: Colors.amberAccent, fontSize: 12.5),
                       ),
                   ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Transfert Stripe restaurant : ${_formatEuro(preview.restaurantTransferAmount)} • Encaissé OpenFood avant virement livreur : ${_formatEuro(preview.platformShareAmount)}',
+                  style: const TextStyle(color: Colors.white54, fontSize: 11.5),
                 ),
               ],
             ),
