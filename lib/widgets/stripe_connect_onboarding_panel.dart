@@ -232,8 +232,8 @@ class _StripeConnectOnboardingPanelState extends State<StripeConnectOnboardingPa
   Future<void> _handleSendEmail() async {
     final email = await _promptEmail(
       title: 'Envoyer le lien Stripe Connect par e-mail',
-      subtitle: 'Un e-mail depuis noreply@openfood.fr contenant un nouveau lien d\'inscription Stripe Express '
-          'sera envoyé à ce partenaire.',
+      subtitle: 'Un e-mail depuis noreply@openfood.fr contenant un lien d\'inscription Stripe Express '
+          'valable 14 jours (renouvelé automatiquement à chaque clic) sera envoyé à ce partenaire.',
       confirmLabel: 'Envoyer l\'e-mail',
       emailRequired: true,
     );
@@ -492,7 +492,7 @@ class _StripeConnectOnboardingPanelState extends State<StripeConnectOnboardingPa
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'Lien d\'inscription Stripe Connect généré :',
+            'Lien d\'inscription Stripe Connect (valable 14 jours • auto-renouvelé au clic) :',
             style: TextStyle(color: AppTheme.emeraldGreen, fontSize: 12, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 4),
