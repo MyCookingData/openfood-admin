@@ -201,6 +201,7 @@ class _UserDetailsDialog extends StatefulWidget {
 
 class _UserDetailsDialogState extends State<_UserDetailsDialog> {
   bool _isDeleting = false;
+  bool _isSendingReset = false;
 
   @override
   Widget build(BuildContext context) {
@@ -246,20 +247,37 @@ class _UserDetailsDialogState extends State<_UserDetailsDialog> {
                       ),
                     ],
                   ),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
+                  Wrap(
+                    spacing: 4,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
+                      if (widget.user.email.trim().isNotEmpty)
+                        TextButton.icon(
+                          icon: _isSendingReset
+                              ? const SizedBox(
+                                  width: 14,
+                                  height: 14,
+                                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.lightBlueAccent),
+                                )
+                              : const Icon(Icons.lock_reset, color: Colors.lightBlueAccent, size: 16),
+                          label: Text(
+                            _isSendingReset ? 'Envoi...' : 'Réinitialiser MDP',
+                            style: const TextStyle(color: Colors.lightBlueAccent, fontSize: 13),
+                          ),
+                          onPressed: (_isDeleting || _isSendingReset) ? null : _sendPasswordResetEmail,
+                        ),
                       if (widget.user.isActive)
                         TextButton.icon(
                           icon: const Icon(Icons.block, color: Colors.orange, size: 16),
                           label: const Text('Désactiver', style: TextStyle(color: Colors.orange, fontSize: 13)),
-                          onPressed: _isDeleting ? null : () => _toggleUserStatus(context, false),
+                          onPressed: (_isDeleting || _isSendingReset) ? null : () => _toggleUserStatus(context, false),
                         )
                       else
                         TextButton.icon(
                           icon: const Icon(Icons.check_circle, color: Colors.green, size: 16),
                           label: const Text('Activer', style: TextStyle(color: Colors.green, fontSize: 13)),
-                          onPressed: _isDeleting ? null : () => _toggleUserStatus(context, true),
+                          onPressed: (_isDeleting || _isSendingReset) ? null : () => _toggleUserStatus(context, true),
                         ),
                       Tooltip(
                         message: isSelf
@@ -277,7 +295,7 @@ class _UserDetailsDialogState extends State<_UserDetailsDialog> {
                             _isDeleting ? 'Suppression...' : 'Supprimer',
                             style: TextStyle(color: isSelf ? Colors.white30 : Colors.red, fontSize: 13),
                           ),
-                          onPressed: (_isDeleting || isSelf) ? null : () => _deleteUser(context),
+                          onPressed: (_isDeleting || _isSendingReset || isSelf) ? null : () => _deleteUser(context),
                         ),
                       ),
                       IconButton(
@@ -464,6 +482,75 @@ class _UserDetailsDialogState extends State<_UserDetailsDialog> {
       case 3: return 'Livrée';
       case 4: return 'Annulée';
       default: return 'Inconnu';
+    }
+  }
+
+  Future<void> _sendPasswordResetEmail() async {
+    final email = widget.user.email.trim();
+    if (email.isEmpty) return;
+
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.darkBackground,
+        title: const Row(
+          children: [
+            Icon(Icons.lock_reset, color: Colors.lightBlueAccent),
+            SizedBox(width: 8),
+            Expanded(
+              child: Text('Réinitialiser le mot de passe', style: TextStyle(color: Colors.white, fontSize: 18)),
+            ),
+          ],
+        ),
+        content: Text(
+          'Envoyer un lien de réinitialisation de mot de passe à "$email" ?',
+          style: const TextStyle(color: Colors.white70),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(backgroundColor: AppTheme.emeraldGreen),
+            child: const Text('Envoyer le lien', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm != true || !mounted) return;
+
+    setState(() => _isSendingReset = true);
+    try {
+      await FirebaseAuth.instance.setLanguageCode('fr');
+      await FirebaseAuth.instance.sendPasswordResetEmail(email: email);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Lien de réinitialisation envoyé à "$email" (pensez aux spams).'),
+            backgroundColor: AppTheme.emeraldGreen,
+          ),
+        );
+      }
+    } on FirebaseAuthException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Erreur envoi : ${e.message ?? e.code}'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Erreur envoi : $e'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSendingReset = false);
     }
   }
 

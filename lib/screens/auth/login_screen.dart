@@ -19,6 +19,170 @@ class _LoginScreenState extends State<LoginScreen> {
   String _errorMessage = '';
   bool _obscurePassword = true;
 
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _showForgotPasswordDialog() async {
+    final resetEmailCtrl = TextEditingController(text: _emailController.text.trim());
+    String? dialogError;
+    bool isSending = false;
+
+    final sentEmail = await showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          Future<void> submit() async {
+            final email = resetEmailCtrl.text.trim().toLowerCase();
+            final validEmail = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email);
+            if (!validEmail) {
+              setDialogState(() => dialogError = 'Veuillez saisir une adresse e-mail valide.');
+              return;
+            }
+
+            setDialogState(() {
+              isSending = true;
+              dialogError = null;
+            });
+
+            try {
+              await FirebaseAuth.instance.setLanguageCode('fr');
+              await FirebaseAuth.instance.sendPasswordResetEmail(email: email);
+              if (ctx.mounted) {
+                Navigator.of(ctx).pop(email);
+              }
+            } on FirebaseAuthException catch (e) {
+              String msg;
+              switch (e.code) {
+                case 'invalid-email':
+                  msg = "L'adresse e-mail n'est pas valide.";
+                  break;
+                case 'user-not-found':
+                  msg = 'Aucun compte administrateur trouvé avec cet e-mail.';
+                  break;
+                case 'too-many-requests':
+                  msg = 'Trop de demandes consécutives. Réessayez dans quelques minutes.';
+                  break;
+                case 'network-request-failed':
+                  msg = 'Erreur réseau. Vérifiez votre connexion internet.';
+                  break;
+                default:
+                  msg = e.message ?? "Impossible d'envoyer l'e-mail de réinitialisation.";
+              }
+              if (ctx.mounted) {
+                setDialogState(() {
+                  isSending = false;
+                  dialogError = msg;
+                });
+              }
+            } catch (e) {
+              if (ctx.mounted) {
+                setDialogState(() {
+                  isSending = false;
+                  dialogError = 'Erreur : $e';
+                });
+              }
+            }
+          }
+
+          return AlertDialog(
+            backgroundColor: AppTheme.darkBackground,
+            title: const Row(
+              children: [
+                Icon(Icons.lock_reset, color: AppTheme.emeraldGreen),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Mot de passe oublié',
+                    style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ],
+            ),
+            content: SizedBox(
+              width: 380,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Saisissez votre adresse e-mail administrateur pour recevoir un lien de réinitialisation.',
+                    style: TextStyle(color: Colors.white70, fontSize: 13),
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: resetEmailCtrl,
+                    enabled: !isSending,
+                    keyboardType: TextInputType.emailAddress,
+                    autofocus: resetEmailCtrl.text.trim().isEmpty,
+                    onSubmitted: (_) => isSending ? null : submit(),
+                    style: const TextStyle(color: Colors.white),
+                    decoration: InputDecoration(
+                      labelText: 'Email',
+                      labelStyle: const TextStyle(color: Colors.white70),
+                      enabledBorder: OutlineInputBorder(
+                        borderSide: const BorderSide(color: Colors.white24),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderSide: const BorderSide(color: AppTheme.emeraldGreen),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                  ),
+                  if (dialogError != null) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      dialogError!,
+                      style: const TextStyle(color: Colors.redAccent, fontSize: 12.5),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: isSending ? null : () => Navigator.of(ctx).pop(),
+                child: const Text('Annuler'),
+              ),
+              ElevatedButton(
+                onPressed: isSending ? null : submit,
+                style: ElevatedButton.styleFrom(backgroundColor: AppTheme.emeraldGreen),
+                child: isSending
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                      )
+                    : const Text('Envoyer le lien', style: TextStyle(color: Colors.white)),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+
+    resetEmailCtrl.dispose();
+
+    if (sentEmail != null && sentEmail.isNotEmpty && mounted) {
+      if (_emailController.text.trim().isEmpty) {
+        _emailController.text = sentEmail;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Si un compte administrateur correspond à "$sentEmail", un e-mail de réinitialisation vient d\'être envoyé. Pensez à vérifier vos spams.',
+          ),
+          backgroundColor: AppTheme.emeraldGreen,
+          duration: const Duration(seconds: 5),
+        ),
+      );
+    }
+  }
+
   Future<void> _login() async {
     setState(() {
       _isLoading = true;
@@ -140,10 +304,10 @@ class _LoginScreenState extends State<LoginScreen> {
                     child: Image.asset(
                       'assets/logo_openfood_transparent.png',
                       fit: BoxFit.contain,
-                      errorBuilder: (_, __, ___) => Image.asset(
+                      errorBuilder: (_, _, _) => Image.asset(
                         'assets/logo_long.png',
                         fit: BoxFit.contain,
-                        errorBuilder: (_, __, ___) => const Icon(Icons.admin_panel_settings, color: AppTheme.emeraldGreen, size: 40),
+                        errorBuilder: (_, _, _) => const Icon(Icons.admin_panel_settings, color: AppTheme.emeraldGreen, size: 40),
                       ),
                     ),
                   ),
@@ -219,7 +383,23 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: _isLoading ? null : _showForgotPasswordDialog,
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppTheme.emeraldGreen,
+                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: const Text(
+                        'Mot de passe oublié ?',
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
                   SizedBox(
                     width: double.infinity,
                     child: ElevatedButton(
