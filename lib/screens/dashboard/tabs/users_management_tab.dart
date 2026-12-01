@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import '../../../services/user_admin_service.dart';
 import '../../../theme/app_theme.dart';
 import '../../../widgets/glass_container.dart';
 import '../../../widgets/stripe_connect_onboarding_panel.dart';
@@ -189,14 +191,22 @@ class UsersManagementTab extends StatelessWidget {
   }
 }
 
-class _UserDetailsDialog extends StatelessWidget {
+class _UserDetailsDialog extends StatefulWidget {
   final UserModel user;
   const _UserDetailsDialog({required this.user});
+
+  @override
+  State<_UserDetailsDialog> createState() => _UserDetailsDialogState();
+}
+
+class _UserDetailsDialogState extends State<_UserDetailsDialog> {
+  bool _isDeleting = false;
 
   @override
   Widget build(BuildContext context) {
     final screenSize = MediaQuery.of(context).size;
     final isMobile = screenSize.width < 768;
+    final isSelf = FirebaseAuth.instance.currentUser?.uid == widget.user.id;
 
     return Dialog(
       backgroundColor: Colors.transparent,
@@ -230,8 +240,8 @@ class _UserDetailsDialog extends StatelessWidget {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(user.name.isNotEmpty ? user.name : 'Anonyme', style: TextStyle(fontSize: isMobile ? 18 : 22, fontWeight: FontWeight.bold, color: Colors.white)),
-                          Text(user.email, style: const TextStyle(color: Colors.white70, fontSize: 13)),
+                          Text(widget.user.name.isNotEmpty ? widget.user.name : 'Anonyme', style: TextStyle(fontSize: isMobile ? 18 : 22, fontWeight: FontWeight.bold, color: Colors.white)),
+                          Text(widget.user.email, style: const TextStyle(color: Colors.white70, fontSize: 13)),
                         ],
                       ),
                     ],
@@ -239,26 +249,40 @@ class _UserDetailsDialog extends StatelessWidget {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (user.isActive)
+                      if (widget.user.isActive)
                         TextButton.icon(
                           icon: const Icon(Icons.block, color: Colors.orange, size: 16),
                           label: const Text('Désactiver', style: TextStyle(color: Colors.orange, fontSize: 13)),
-                          onPressed: () => _toggleUserStatus(context, false),
+                          onPressed: _isDeleting ? null : () => _toggleUserStatus(context, false),
                         )
                       else
                         TextButton.icon(
                           icon: const Icon(Icons.check_circle, color: Colors.green, size: 16),
                           label: const Text('Activer', style: TextStyle(color: Colors.green, fontSize: 13)),
-                          onPressed: () => _toggleUserStatus(context, true),
+                          onPressed: _isDeleting ? null : () => _toggleUserStatus(context, true),
                         ),
-                      TextButton.icon(
-                        icon: const Icon(Icons.delete, color: Colors.red, size: 16),
-                        label: const Text('Supprimer', style: TextStyle(color: Colors.red, fontSize: 13)),
-                        onPressed: () => _deleteUser(context),
+                      Tooltip(
+                        message: isSelf
+                            ? 'Impossible de supprimer votre propre compte administrateur actif.'
+                            : 'Supprimer de Firestore et de Firebase Authentication',
+                        child: TextButton.icon(
+                          icon: _isDeleting
+                              ? const SizedBox(
+                                  width: 14,
+                                  height: 14,
+                                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.redAccent),
+                                )
+                              : Icon(Icons.delete, color: isSelf ? Colors.white30 : Colors.red, size: 16),
+                          label: Text(
+                            _isDeleting ? 'Suppression...' : 'Supprimer',
+                            style: TextStyle(color: isSelf ? Colors.white30 : Colors.red, fontSize: 13),
+                          ),
+                          onPressed: (_isDeleting || isSelf) ? null : () => _deleteUser(context),
+                        ),
                       ),
                       IconButton(
                         icon: const Icon(Icons.close, color: Colors.white54),
-                        onPressed: () => Navigator.of(context).pop(),
+                        onPressed: _isDeleting ? null : () => Navigator.of(context).pop(),
                       ),
                     ],
                   ),
@@ -269,7 +293,7 @@ class _UserDetailsDialog extends StatelessWidget {
               // Contenu (Data orders + adresses)
               Expanded(
                 child: StreamBuilder<QuerySnapshot>(
-                  stream: FirebaseFirestore.instance.collection('orders').where('userId', isEqualTo: user.id).snapshots(),
+                  stream: FirebaseFirestore.instance.collection('orders').where('userId', isEqualTo: widget.user.id).snapshots(),
                   builder: (context, snapshot) {
                     if (snapshot.hasError) return Text('Erreur récupération commandes: ${snapshot.error}', style: const TextStyle(color: Colors.red));
                     if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator(color: AppTheme.emeraldGreen));
@@ -323,9 +347,9 @@ class _UserDetailsDialog extends StatelessWidget {
                           _buildMetricRow('Total dépensé', '${orders.fold<double>(0, (total, item) => total + item.totalAmount).toStringAsFixed(2)} €'),
                           const SizedBox(height: 6),
                           _buildMetricRow('Nombre de commandes', '${orders.length}'),
-                          if (user.role.toLowerCase() == 'livreur') ...[
+                          if (widget.user.role.toLowerCase() == 'livreur') ...[
                             const Divider(color: Colors.white24, height: 24),
-                            _DriverStripeConfigSection(user: user),
+                            _DriverStripeConfigSection(user: widget.user),
                           ],
                         ],
                       );
@@ -402,9 +426,9 @@ class _UserDetailsDialog extends StatelessWidget {
                                 _buildMetricRow('Total dépensé', '${orders.fold<double>(0, (total, item) => total + item.totalAmount).toStringAsFixed(2)} €'),
                                 const SizedBox(height: 8),
                                 _buildMetricRow('Nombre de commandes', '${orders.length}'),
-                                if (user.role.toLowerCase() == 'livreur') ...[
+                                if (widget.user.role.toLowerCase() == 'livreur') ...[
                                   const Divider(color: Colors.white24, height: 24),
-                                  _DriverStripeConfigSection(user: user),
+                                  _DriverStripeConfigSection(user: widget.user),
                                 ],
                               ],
                             ),
@@ -445,7 +469,7 @@ class _UserDetailsDialog extends StatelessWidget {
 
   Future<void> _toggleUserStatus(BuildContext context, bool newStatus) async {
     try {
-      await FirebaseFirestore.instance.collection('users').doc(user.id).update({'isActive': newStatus});
+      await FirebaseFirestore.instance.collection('users').doc(widget.user.id).update({'isActive': newStatus});
       if (context.mounted) {
         Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(
@@ -458,12 +482,27 @@ class _UserDetailsDialog extends StatelessWidget {
   }
 
   Future<void> _deleteUser(BuildContext context) async {
+    if (FirebaseAuth.instance.currentUser?.uid == widget.user.id) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Impossible de supprimer votre propre compte administrateur actif.'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+      return;
+    }
+
+    final displayName = widget.user.name.isNotEmpty ? widget.user.name : widget.user.email;
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.darkBackground,
         title: const Text('Confirmer la suppression', style: TextStyle(color: Colors.white)),
-        content: const Text('Êtes-vous sûr de vouloir supprimer définitivement cet utilisateur ? Ses données ne pourront pas être récupérées.', style: TextStyle(color: Colors.white70)),
+        content: Text(
+          'Êtes-vous sûr de vouloir supprimer définitivement "$displayName" ?\n\n'
+          'Le compte sera supprimé à la fois de Firestore ET de Firebase Authentication. Cette action est irréversible.',
+          style: const TextStyle(color: Colors.white70),
+        ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
           ElevatedButton(
@@ -472,20 +511,39 @@ class _UserDetailsDialog extends StatelessWidget {
             child: const Text('Supprimer'),
           ),
         ],
-      )
+      ),
     );
 
-    if (confirm == true) {
-      try {
-        await FirebaseFirestore.instance.collection('users').doc(user.id).delete();
-        if (context.mounted) {
-          Navigator.of(context).pop();
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Utilisateur supprimé'), backgroundColor: AppTheme.emeraldGreen),
-          );
-        }
-      } catch (e) {
-        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erreur: $e')));
+    if (confirm != true || !mounted) return;
+
+    setState(() => _isDeleting = true);
+    try {
+      final result = await UserAdminService.deleteUserAccount(
+        uid: widget.user.id,
+        email: widget.user.email,
+      );
+      if (mounted) {
+        Navigator.of(this.context).pop();
+        ScaffoldMessenger.of(this.context).showSnackBar(
+          SnackBar(
+            content: Text(
+              result.authDeleted
+                  ? 'Compte supprimé (Firestore + Firebase Authentication).'
+                  : 'Profil Firestore supprimé (le compte n\'existait déjà plus dans Firebase Authentication).',
+            ),
+            backgroundColor: AppTheme.emeraldGreen,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isDeleting = false);
+        ScaffoldMessenger.of(this.context).showSnackBar(
+          SnackBar(
+            content: Text('Erreur suppression : ${e.toString().replaceFirst("Exception: ", "")}'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
       }
     }
   }
