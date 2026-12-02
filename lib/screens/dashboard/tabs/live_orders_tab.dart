@@ -23,6 +23,56 @@ class _LiveOrdersTabState extends State<LiveOrdersTab> {
   String? _selectedRestaurantName;
   String _customerSearchQuery = '';
   String _orderIdSearchQuery = '';
+  bool _isProcessingTransfers = false;
+
+  Future<void> _runRestaurantJ5Transfers() async {
+    setState(() => _isProcessingTransfers = true);
+    try {
+      final idToken = await FirebaseAuth.instance.currentUser?.getIdToken();
+      if (idToken == null || idToken.isEmpty) {
+        throw Exception('Authentification Admin requise.');
+      }
+      final response = await http
+          .post(
+            Uri.parse('https://openfood.fr/api/process_restaurant_transfers.php'),
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $idToken',
+              'X-Firebase-Token': idToken,
+            },
+            body: jsonEncode({'action': 'process_due'}),
+          )
+          .timeout(const Duration(seconds: 45));
+      final data = jsonDecode(response.body);
+      if (response.statusCode != 200 || data is! Map || data['success'] != true) {
+        throw Exception((data is Map ? data['error'] : null) ?? 'Erreur virements J+5 (HTTP ${response.statusCode}).');
+      }
+      final transferred = (data['transferredCount'] as num?)?.toInt() ?? 0;
+      final totalEur = (data['totalTransferredEur'] as num?)?.toDouble() ?? 0.0;
+      final notDue = (data['skippedNotDueCount'] as num?)?.toInt() ?? 0;
+      final failed = (data['failedCount'] as num?)?.toInt() ?? 0;
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Virements restaurants J+5 : $transferred effectué(s) '
+            '(${totalEur.toStringAsFixed(2).replaceAll('.', ',')} €)'
+            ' • $notDue en attente < J+5'
+            '${failed > 0 ? ' • $failed échec(s)' : ''}',
+          ),
+          backgroundColor: failed > 0 ? Colors.orangeAccent : AppTheme.emeraldGreen,
+          duration: const Duration(seconds: 5),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Erreur virements J+5 : $e'), backgroundColor: Colors.redAccent),
+      );
+    } finally {
+      if (mounted) setState(() => _isProcessingTransfers = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -49,24 +99,51 @@ class _LiveOrdersTabState extends State<LiveOrdersTab> {
                       color: Colors.white,
                     ),
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: Colors.redAccent.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.redAccent),
-                    ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.warning_amber_rounded, color: Colors.redAccent, size: 18),
-                        SizedBox(width: 8),
-                        Text(
-                          'Mode Administrateur',
-                          style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold, fontSize: 13),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      ElevatedButton.icon(
+                        onPressed: _isProcessingTransfers ? null : _runRestaurantJ5Transfers,
+                        icon: _isProcessingTransfers
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                              )
+                            : const Icon(Icons.account_balance_outlined, size: 17, color: Colors.white),
+                        label: Text(
+                          _isProcessingTransfers
+                              ? 'Virements J+5...'
+                              : 'Exécuter virements restaurants J+5',
+                          style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.bold),
                         ),
-                      ],
-                    ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.emeraldGreen,
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: Colors.redAccent.withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: Colors.redAccent),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.warning_amber_rounded, color: Colors.redAccent, size: 18),
+                            SizedBox(width: 8),
+                            Text(
+                              'Mode Administrateur',
+                              style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold, fontSize: 13),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   )
                 ],
               ),
@@ -536,6 +613,24 @@ class _AdminOrderCardState extends State<_AdminOrderCard> {
           }
         } catch (e) {
           debugPrint('Avertissement envoi facture client ($orderId) : $e');
+        }
+        try {
+          final idToken = await FirebaseAuth.instance.currentUser?.getIdToken();
+          if (idToken != null && idToken.isNotEmpty) {
+            await http
+                .post(
+                  Uri.parse('https://openfood.fr/api/transfer_order_driver.php'),
+                  headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': 'Bearer $idToken',
+                    'X-Firebase-Token': idToken,
+                  },
+                  body: jsonEncode({'orderId': orderId}),
+                )
+                .timeout(const Duration(seconds: 12));
+          }
+        } catch (e) {
+          debugPrint('Avertissement transfert livreur ($orderId) : $e');
         }
       }
 
