@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:intl/intl.dart';
 import 'package:openfood_models/openfood_models.dart';
 import '../../../theme/app_theme.dart';
@@ -508,10 +509,44 @@ class _AdminOrderCardState extends State<_AdminOrderCard> {
         updateData['deliveredAt'] = FieldValue.serverTimestamp();
       }
       await FirebaseFirestore.instance.collection('orders').doc(orderId).update(updateData);
+
+      bool invoiceSent = false;
+      if (newStatus == 3) {
+        try {
+          final idToken = await FirebaseAuth.instance.currentUser?.getIdToken();
+          if (idToken != null && idToken.isNotEmpty) {
+            final mailResp = await http
+                .post(
+                  Uri.parse('https://openfood.fr/api/send_order_email.php'),
+                  headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': 'Bearer $idToken',
+                    'X-Firebase-Token': idToken,
+                  },
+                  body: jsonEncode({
+                    'orderId': orderId,
+                    'type': 'order_delivered',
+                  }),
+                )
+                .timeout(const Duration(seconds: 12));
+            if (mailResp.statusCode == 200) {
+              final mailData = jsonDecode(mailResp.body);
+              invoiceSent = mailData is Map && mailData['emailSent'] == true;
+            }
+          }
+        } catch (e) {
+          debugPrint('Avertissement envoi facture client ($orderId) : $e');
+        }
+      }
+
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Statut de la commande mis à jour : ${_getStatusText(newStatus, 0)}'),
+            content: Text(
+              newStatus == 3 && invoiceSent
+                  ? 'Statut mis à jour : Livré (facture envoyée au client)'
+                  : 'Statut de la commande mis à jour : ${_getStatusText(newStatus, 0)}',
+            ),
             backgroundColor: AppTheme.emeraldGreen,
             duration: const Duration(seconds: 2),
           ),
