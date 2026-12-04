@@ -28,6 +28,28 @@ class _PromoCodesTabState extends State<PromoCodesTab> {
     }
   }
 
+  String _fundedByLabel(PromoFundedBy fundedBy) {
+    switch (fundedBy) {
+      case PromoFundedBy.openfood:
+        return 'OpenFood 100 %';
+      case PromoFundedBy.restaurant:
+        return 'Restaurateur 100 %';
+      case PromoFundedBy.shared:
+        return 'Partagé 78/22';
+    }
+  }
+
+  Color _fundedByColor(PromoFundedBy fundedBy) {
+    switch (fundedBy) {
+      case PromoFundedBy.openfood:
+        return Colors.purpleAccent;
+      case PromoFundedBy.restaurant:
+        return AppTheme.emeraldGreen;
+      case PromoFundedBy.shared:
+        return Colors.amberAccent;
+    }
+  }
+
   void _showAddPromoCodeDialog(BuildContext context) {
     showDialog(
       context: context,
@@ -216,6 +238,21 @@ class _PromoCodesTabState extends State<PromoCodesTab> {
                                               borderRadius: BorderRadius.circular(6),
                                             ),
                                             child: Text(promo.isGlobal ? 'Global' : 'Unitaire', style: TextStyle(color: promo.isGlobal ? Colors.blueAccent : Colors.orangeAccent, fontSize: 11, fontWeight: FontWeight.bold)),
+                                          ),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                            decoration: BoxDecoration(
+                                              color: _fundedByColor(promo.effectiveFundedBy).withValues(alpha: 0.2),
+                                              borderRadius: BorderRadius.circular(6),
+                                            ),
+                                            child: Text(
+                                              _fundedByLabel(promo.effectiveFundedBy),
+                                              style: TextStyle(
+                                                color: _fundedByColor(promo.effectiveFundedBy),
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
                                           ),
                                           if (!isValid)
                                             Container(

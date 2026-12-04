@@ -23,6 +23,7 @@ class _PromoCodeDialogState extends State<PromoCodeDialog> {
   final _valueCtrl = TextEditingController();
   
   PromoTarget _target = PromoTarget.cart_subtotal;
+  PromoFundedBy _fundedBy = PromoFundedBy.shared;
   
   final _maxUsesCtrl = TextEditingController();
   DateTime? _expirationDate;
@@ -54,6 +55,7 @@ class _PromoCodeDialogState extends State<PromoCodeDialog> {
       _type = p.type;
       _valueCtrl.text = p.value.toString();
       _target = p.discountTarget;
+      _fundedBy = p.effectiveFundedBy;
       _maxUsesCtrl.text = p.maxUses?.toString() ?? '';
       _maxUsesPerUserCtrl.text = p.maxUsesPerUser?.toString() ?? '';
       _successMessageCtrl.text = p.successMessage ?? '';
@@ -144,6 +146,7 @@ class _PromoCodeDialogState extends State<PromoCodeDialog> {
           requiredRestaurantId: restaurantId,
           applicableProductIds: productIds,
           discountTarget: _target,
+          fundedBy: _target == PromoTarget.delivery_fee ? PromoFundedBy.openfood : _fundedBy,
           batchId: widget.promoCode!.batchId,
           createdAt: widget.promoCode!.createdAt,
         );
@@ -172,6 +175,7 @@ class _PromoCodeDialogState extends State<PromoCodeDialog> {
             requiredRestaurantId: restaurantId,
             applicableProductIds: productIds,
             discountTarget: _target,
+            fundedBy: _target == PromoTarget.delivery_fee ? PromoFundedBy.openfood : _fundedBy,
           );
           batch.set(docRef, newPromo.toJson());
         } else {
@@ -197,6 +201,7 @@ class _PromoCodeDialogState extends State<PromoCodeDialog> {
               requiredRestaurantId: restaurantId,
               applicableProductIds: productIds,
               discountTarget: _target,
+              fundedBy: _target == PromoTarget.delivery_fee ? PromoFundedBy.openfood : _fundedBy,
               batchId: batchId,
             );
             batch.set(docRef, newPromo.toJson());
@@ -360,7 +365,70 @@ class _PromoCodeDialogState extends State<PromoCodeDialog> {
                         }
                         return DropdownMenuItem(value: t, child: Text(label));
                       }).toList(),
-                      onChanged: (v) => setState(() => _target = v!),
+                      onChanged: (v) => setState(() {
+                        _target = v!;
+                        if (_target == PromoTarget.delivery_fee) {
+                          _fundedBy = PromoFundedBy.openfood;
+                        }
+                      }),
+                    ),
+
+                    const SizedBox(height: 16),
+                    Builder(
+                      builder: (context) {
+                        final bool isDeliveryTarget = _target == PromoTarget.delivery_fee;
+                        final PromoFundedBy effectiveFundedBy =
+                            isDeliveryTarget ? PromoFundedBy.openfood : _fundedBy;
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            DropdownButtonFormField<PromoFundedBy>(
+                              key: ValueKey('funded_${effectiveFundedBy.name}_$isDeliveryTarget'),
+                              initialValue: effectiveFundedBy,
+                              dropdownColor: AppTheme.lighterDarkBackground,
+                              style: TextStyle(
+                                color: isDeliveryTarget ? Colors.white54 : Colors.white,
+                              ),
+                              decoration: _inputDeco('Financé par (Partage Stripe)'),
+                              items: const [
+                                DropdownMenuItem(
+                                  value: PromoFundedBy.shared,
+                                  child: Text('Partagé (78 % resto / 22 % OpenFood)'),
+                                ),
+                                DropdownMenuItem(
+                                  value: PromoFundedBy.openfood,
+                                  child: Text('OpenFood (100 % plateforme)'),
+                                ),
+                                DropdownMenuItem(
+                                  value: PromoFundedBy.restaurant,
+                                  child: Text('Restaurateur (100 % déduit de sa part)'),
+                                ),
+                              ],
+                              onChanged: isDeliveryTarget
+                                  ? null
+                                  : (v) {
+                                      if (v != null) {
+                                        setState(() => _fundedBy = v);
+                                      }
+                                    },
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              isDeliveryTarget
+                                  ? 'La livraison gratuite / réduite est automatiquement prise en charge à 100 % par OpenFood (le livreur perçoit toujours ses frais complets).'
+                                  : effectiveFundedBy == PromoFundedBy.openfood
+                                      ? 'Le restaurant et le livreur reçoivent leurs parts complètes sur le panier brut ; OpenFood absorbe 100 % de la remise.'
+                                      : effectiveFundedBy == PromoFundedBy.restaurant
+                                          ? 'OpenFood garde sa commission complète sur le panier brut ; la remise est déduite à 100 % du virement restaurant.'
+                                          : 'La remise réduit le montant des produits avant calcul de la commission (78 % absorbés par le restaurant, 22 % par OpenFood).',
+                              style: TextStyle(
+                                color: isDeliveryTarget ? Colors.amberAccent : Colors.white54,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        );
+                      },
                     ),
 
                     const SizedBox(height: 16),
