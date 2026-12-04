@@ -145,7 +145,7 @@ class _PromoCodesTabState extends State<PromoCodesTab> {
                     child: TextField(
                       style: const TextStyle(color: Colors.white),
                       decoration: InputDecoration(
-                        hintText: 'Rechercher un code...',
+                        hintText: 'Rechercher un code ou un e-mail...',
                         hintStyle: const TextStyle(color: Colors.white54),
                         prefixIcon: const Icon(Icons.search, color: Colors.white54),
                         filled: true,
@@ -200,7 +200,13 @@ class _PromoCodesTabState extends State<PromoCodesTab> {
                     }
 
                     if (_searchQuery.isNotEmpty) {
-                      promoCodes = promoCodes.where((p) => p.code.toLowerCase().contains(_searchQuery)).toList();
+                      promoCodes = promoCodes
+                          .where(
+                            (p) =>
+                                p.code.toLowerCase().contains(_searchQuery) ||
+                                (p.restrictedEmail?.toLowerCase().contains(_searchQuery) ?? false),
+                          )
+                          .toList();
                     }
 
                     if (promoCodes.isEmpty) {
@@ -254,6 +260,18 @@ class _PromoCodesTabState extends State<PromoCodesTab> {
                                               ),
                                             ),
                                           ),
+                                          if (promo.restrictedEmail != null && promo.restrictedEmail!.isNotEmpty)
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                              decoration: BoxDecoration(
+                                                color: Colors.cyanAccent.withValues(alpha: 0.16),
+                                                borderRadius: BorderRadius.circular(6),
+                                              ),
+                                              child: Text(
+                                                promo.restrictedEmail!,
+                                                style: const TextStyle(color: Colors.cyanAccent, fontSize: 11, fontWeight: FontWeight.bold),
+                                              ),
+                                            ),
                                           if (!isValid)
                                             Container(
                                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),

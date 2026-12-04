@@ -33,6 +33,7 @@ class _PromoCodeDialogState extends State<PromoCodeDialog> {
   
   final _maxUsesPerUserCtrl = TextEditingController();
   final _successMessageCtrl = TextEditingController();
+  final _restrictedEmailCtrl = TextEditingController();
   String? _selectedRestaurantId;
   String? _selectedRestaurantName;
   List<String> _selectedProductIds = [];
@@ -59,6 +60,7 @@ class _PromoCodeDialogState extends State<PromoCodeDialog> {
       _maxUsesCtrl.text = p.maxUses?.toString() ?? '';
       _maxUsesPerUserCtrl.text = p.maxUsesPerUser?.toString() ?? '';
       _successMessageCtrl.text = p.successMessage ?? '';
+      _restrictedEmailCtrl.text = p.restrictedEmail ?? '';
       _firstOrderOnly = p.firstOrderOnly;
       _expirationDate = p.expirationDate;
       if (p.validTimeStart != null) {
@@ -95,6 +97,17 @@ class _PromoCodeDialogState extends State<PromoCodeDialog> {
 
     if (_isGlobal && _codeCtrl.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Veuillez entrer un code global.')));
+      return;
+    }
+
+    final restrictedEmail = PromoCodeModel.normalizeEmail(_restrictedEmailCtrl.text);
+    if (restrictedEmail != null && !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(restrictedEmail)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Adresse e-mail de limitation invalide.'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
       return;
     }
 
@@ -147,6 +160,7 @@ class _PromoCodeDialogState extends State<PromoCodeDialog> {
           applicableProductIds: productIds,
           discountTarget: _target,
           fundedBy: _target == PromoTarget.delivery_fee ? PromoFundedBy.openfood : _fundedBy,
+          restrictedEmail: restrictedEmail,
           batchId: widget.promoCode!.batchId,
           createdAt: widget.promoCode!.createdAt,
         );
@@ -176,6 +190,7 @@ class _PromoCodeDialogState extends State<PromoCodeDialog> {
             applicableProductIds: productIds,
             discountTarget: _target,
             fundedBy: _target == PromoTarget.delivery_fee ? PromoFundedBy.openfood : _fundedBy,
+            restrictedEmail: restrictedEmail,
           );
           batch.set(docRef, newPromo.toJson());
         } else {
@@ -202,6 +217,7 @@ class _PromoCodeDialogState extends State<PromoCodeDialog> {
               applicableProductIds: productIds,
               discountTarget: _target,
               fundedBy: _target == PromoTarget.delivery_fee ? PromoFundedBy.openfood : _fundedBy,
+              restrictedEmail: restrictedEmail,
               batchId: batchId,
             );
             batch.set(docRef, newPromo.toJson());
@@ -523,6 +539,13 @@ class _PromoCodeDialogState extends State<PromoCodeDialog> {
                     ),
                     const SizedBox(height: 16),
                     _buildTextField('Message de succès personnalisé', _successMessageCtrl),
+                    const SizedBox(height: 16),
+                    _buildTextField('Limiter à une adresse e-mail unique (optionnel)', _restrictedEmailCtrl),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Ex: client@exemple.com — si renseigné, seul ce compte e-mail pourra utiliser ce code.',
+                      style: TextStyle(color: Colors.white54, fontSize: 12),
+                    ),
                     
                     const SizedBox(height: 16),
                     const Text('Restrictions de Temps', style: TextStyle(color: Colors.white70, fontSize: 16, fontWeight: FontWeight.bold)),
