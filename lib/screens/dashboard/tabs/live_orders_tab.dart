@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 import 'package:openfood_models/openfood_models.dart';
 import '../../../theme/app_theme.dart';
 import '../../../widgets/glass_container.dart';
+import '../../../widgets/order_dispute_dialog.dart';
 
 class LiveOrdersTab extends StatefulWidget {
   const LiveOrdersTab({super.key});
@@ -50,6 +51,7 @@ class _LiveOrdersTabState extends State<LiveOrdersTab> {
       final transferred = (data['transferredCount'] as num?)?.toInt() ?? 0;
       final totalEur = (data['totalTransferredEur'] as num?)?.toDouble() ?? 0.0;
       final notDue = (data['skippedNotDueCount'] as num?)?.toInt() ?? 0;
+      final held = (data['skippedHoldCount'] as num?)?.toInt() ?? 0;
       final failed = (data['failedCount'] as num?)?.toInt() ?? 0;
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -58,6 +60,7 @@ class _LiveOrdersTabState extends State<LiveOrdersTab> {
             'Virements restaurants J+5 : $transferred effectué(s) '
             '(${totalEur.toStringAsFixed(2).replaceAll('.', ',')} €)'
             ' • $notDue en attente < J+5'
+            '${held > 0 ? ' • $held gelé(s)' : ''}'
             '${failed > 0 ? ' • $failed échec(s)' : ''}',
           ),
           backgroundColor: failed > 0 ? Colors.orangeAccent : AppTheme.emeraldGreen,
@@ -701,6 +704,55 @@ class _AdminOrderCardState extends State<_AdminOrderCard> {
                   children: [
                     Text(order.restaurantName, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16), maxLines: 1, overflow: TextOverflow.ellipsis),
                     Text('#${order.id.substring(0, 6).toUpperCase()} • ${DateFormat('HH:mm').format(order.createdAt)}', style: const TextStyle(color: Colors.white54, fontSize: 12)),
+                    if (order.payoutHold || (order.refundedAmount ?? 0) > 0 || order.restaurantPaid)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          children: [
+                            if (order.payoutHold)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: Colors.orangeAccent.withValues(alpha: 0.2),
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(color: Colors.orangeAccent),
+                                ),
+                                child: const Text(
+                                  'LITIGE / GELÉ',
+                                  style: TextStyle(color: Colors.orangeAccent, fontSize: 10, fontWeight: FontWeight.bold),
+                                ),
+                              ),
+                            if ((order.refundedAmount ?? 0) > 0)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: Colors.redAccent.withValues(alpha: 0.2),
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(color: Colors.redAccent),
+                                ),
+                                child: Text(
+                                  'REMB. ${order.refundedAmount!.toStringAsFixed(2).replaceAll('.', ',')} €',
+                                  style: const TextStyle(color: Colors.redAccent, fontSize: 10, fontWeight: FontWeight.bold),
+                                ),
+                              ),
+                            if (order.restaurantPaid)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.emeraldGreen.withValues(alpha: 0.18),
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(color: AppTheme.emeraldGreen),
+                                ),
+                                child: const Text(
+                                  'RESTO VIRÉ',
+                                  style: TextStyle(color: AppTheme.emeraldGreen, fontSize: 10, fontWeight: FontWeight.bold),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -870,7 +922,36 @@ class _AdminOrderCardState extends State<_AdminOrderCard> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text('Changer statut :', style: TextStyle(color: Colors.white54, fontSize: 11)),
+                TextButton.icon(
+                  onPressed: () {
+                    showDialog(
+                      context: context,
+                      builder: (_) => OrderDisputeDialog(order: order),
+                    );
+                  },
+                  icon: Icon(
+                    Icons.gavel_outlined,
+                    size: 14,
+                    color: order.payoutHold || (order.refundedAmount ?? 0) > 0
+                        ? Colors.orangeAccent
+                        : Colors.white70,
+                  ),
+                  label: Text(
+                    'Litige / Remb.',
+                    style: TextStyle(
+                      color: order.payoutHold || (order.refundedAmount ?? 0) > 0
+                          ? Colors.orangeAccent
+                          : Colors.white70,
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                ),
                 PopupMenuButton<int>(
                   tooltip: 'Modifier le statut de la commande',
                   color: AppTheme.lighterDarkBackground,
