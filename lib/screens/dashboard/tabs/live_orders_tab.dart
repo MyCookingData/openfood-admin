@@ -7,6 +7,7 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:intl/intl.dart';
 import 'package:openfood_models/openfood_models.dart';
+import '../../../services/order_push_service.dart';
 import '../../../theme/app_theme.dart';
 import '../../../widgets/glass_container.dart';
 import '../../../widgets/order_dispute_dialog.dart';
@@ -484,6 +485,7 @@ class _AdminOrderCardState extends State<_AdminOrderCard> {
         'status': 1,
         'updatedAt': FieldValue.serverTimestamp(),
       });
+      unawaited(OrderPushService.notifyStatusChanged(orderId: orderId, status: 1));
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -514,6 +516,7 @@ class _AdminOrderCardState extends State<_AdminOrderCard> {
         'status': 1,
         'updatedAt': FieldValue.serverTimestamp(),
       });
+      unawaited(OrderPushService.notifyStatusChanged(orderId: orderId, status: 1));
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -556,6 +559,7 @@ class _AdminOrderCardState extends State<_AdminOrderCard> {
         'status': 4,
         'updatedAt': FieldValue.serverTimestamp(),
       });
+      unawaited(OrderPushService.notifyStatusChanged(orderId: orderId, status: 4));
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -589,6 +593,7 @@ class _AdminOrderCardState extends State<_AdminOrderCard> {
         updateData['deliveredAt'] = FieldValue.serverTimestamp();
       }
       await FirebaseFirestore.instance.collection('orders').doc(orderId).update(updateData);
+      unawaited(OrderPushService.notifyStatusChanged(orderId: orderId, status: newStatus));
 
       bool invoiceSent = false;
       if (newStatus == 3) {

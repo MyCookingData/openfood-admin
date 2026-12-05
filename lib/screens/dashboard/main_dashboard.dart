@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../../services/order_alert_service.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/notification_settings_dialog.dart';
 import '../auth/login_screen.dart';
 import 'tabs/live_orders_tab.dart';
 import 'tabs/statistics_tab.dart';
@@ -25,6 +27,151 @@ class MainDashboard extends StatefulWidget {
 
 class _MainDashboardState extends State<MainDashboard> {
   int _selectedIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    OrderAlertService.instance.startListening(
+      onAlert: _handleOrderAlert,
+    );
+  }
+
+  @override
+  void dispose() {
+    OrderAlertService.instance.stopListening();
+    super.dispose();
+  }
+
+  void _handleOrderAlert(OrderAlertEvent event) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: event.isNewOrder ? AppTheme.emeraldGreen : const Color(0xFF1F2A37),
+          duration: const Duration(seconds: 6),
+          content: Row(
+            children: [
+              Icon(
+                event.isNewOrder ? Icons.notifications_active : Icons.sync_alt,
+                color: Colors.white,
+                size: 20,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(event.title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
+                    Text(event.body, style: const TextStyle(color: Colors.white70, fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          action: SnackBarAction(
+            label: 'Voir',
+            textColor: Colors.white,
+            onPressed: () {
+              OrderAlertService.instance.markAllRead();
+              if (mounted) setState(() => _selectedIndex = 0);
+            },
+          ),
+        ),
+      );
+  }
+
+  void _openNotificationSettings() {
+    OrderAlertService.instance.markAllRead();
+    NotificationSettingsDialog.show(
+      context,
+      onOpenLiveOrders: () {
+        if (mounted) setState(() => _selectedIndex = 0);
+      },
+    );
+  }
+
+  Widget _buildAlertActionButton({required bool compact}) {
+    return ListenableBuilder(
+      listenable: OrderAlertService.instance,
+      builder: (context, _) {
+        final svc = OrderAlertService.instance;
+        final unread = svc.unreadCount;
+        final icon = svc.audioBlocked
+            ? Icons.volume_off_rounded
+            : (svc.soundEnabled ? Icons.notifications_active_outlined : Icons.notifications_off_outlined);
+        final color = svc.audioBlocked
+            ? Colors.orangeAccent
+            : (svc.soundEnabled ? AppTheme.emeraldGreen : Colors.white54);
+
+        if (compact) {
+          return Stack(
+            clipBehavior: Clip.none,
+            children: [
+              IconButton(
+                icon: Icon(icon, color: color, size: 22),
+                tooltip: 'Notifications & Bip sonore',
+                onPressed: _openNotificationSettings,
+              ),
+              if (unread > 0)
+                Positioned(
+                  right: 6,
+                  top: 6,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                    decoration: BoxDecoration(color: Colors.redAccent, borderRadius: BorderRadius.circular(10)),
+                    child: Text('$unread', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+                  ),
+                ),
+            ],
+          );
+        }
+
+        return InkWell(
+          onTap: _openNotificationSettings,
+          borderRadius: BorderRadius.circular(10),
+          child: Container(
+            margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: color.withValues(alpha: 0.35)),
+            ),
+            child: Row(
+              children: [
+                Icon(icon, color: color, size: 18),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        svc.audioBlocked ? 'Activer le bip' : (svc.soundEnabled ? 'Bip & Alertes ON' : 'Bip coupé'),
+                        style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+                      ),
+                      Text(
+                        svc.soundEnabled ? 'Vol ${(svc.volume * 100).round()}% • ${svc.beepDurationSec.toStringAsFixed(1)}s' : 'Cliquez pour régler',
+                        style: const TextStyle(color: Colors.white60, fontSize: 10),
+                      ),
+                    ],
+                  ),
+                ),
+                if (unread > 0)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(color: Colors.redAccent, borderRadius: BorderRadius.circular(10)),
+                    child: Text('$unread', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
 
   final List<Widget> _pages = const [
     LiveOrdersTab(),
@@ -121,6 +268,7 @@ class _MainDashboardState extends State<MainDashboard> {
                 ],
               ),
               actions: [
+                _buildAlertActionButton(compact: true),
                 IconButton(
                   icon: const Icon(Icons.logout, color: Colors.redAccent, size: 20),
                   tooltip: 'Se déconnecter',
@@ -233,6 +381,7 @@ class _MainDashboardState extends State<MainDashboard> {
           ),
         ),
         const Divider(color: Colors.white12, height: 1),
+        _buildAlertActionButton(compact: false),
 
         // Navigation list
         Expanded(

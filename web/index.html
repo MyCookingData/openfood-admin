@@ -38,9 +38,163 @@
         }
       });
     }
+
+    window.openfoodAlerts = (function() {
+      var audioCtx = null;
+      var activeOscillators = [];
+
+      function ensureAudioContext() {
+        try {
+          var Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return null;
+          if (!audioCtx) {
+            audioCtx = new Ctx();
+          }
+          if (audioCtx.state === 'suspended') {
+            audioCtx.resume().catch(function() {});
+          }
+          return audioCtx;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function unlockAudio() {
+        var ctx = ensureAudioContext();
+        if (ctx && ctx.state === 'suspended') {
+          ctx.resume().catch(function() {});
+        }
+      }
+
+      ['pointerdown', 'keydown', 'click', 'touchstart'].forEach(function(evt) {
+        window.addEventListener(evt, unlockAudio, { passive: true });
+      });
+
+      function stopActiveBeeps() {
+        while (activeOscillators.length > 0) {
+          var osc = activeOscillators.pop();
+          try { osc.stop(); } catch (_) {}
+        }
+      }
+
+      function playBeep(volume, durationSec, isNewOrder) {
+        var ctx = ensureAudioContext();
+        if (!ctx) return false;
+        if (ctx.state === 'suspended') {
+          ctx.resume().catch(function() {});
+          if (ctx.state === 'suspended') {
+            return false;
+          }
+        }
+
+        var vol = Math.max(0.0, Math.min(1.0, Number(volume) || 0.0));
+        var totalDur = Math.max(0.2, Math.min(5.0, Number(durationSec) || 1.0));
+        if (vol <= 0.001) return true;
+
+        stopActiveBeeps();
+
+        var now = ctx.currentTime + 0.01;
+        var step = isNewOrder ? 0.42 : 0.48;
+        var t = 0.0;
+        var index = 0;
+
+        while (t < totalDur - 0.02) {
+          var remaining = totalDur - t;
+          var pulseDur = Math.min(isNewOrder ? 0.28 : 0.24, remaining);
+          var startAt = now + t;
+          var endAt = startAt + pulseDur;
+
+          var osc = ctx.createOscillator();
+          var gain = ctx.createGain();
+          osc.type = isNewOrder ? 'triangle' : 'sine';
+          var freq = isNewOrder
+            ? (index % 2 === 0 ? 880 : 1174.66)
+            : (index % 2 === 0 ? 659.25 : 880);
+          osc.frequency.setValueAtTime(freq, startAt);
+
+          var peakGain = vol * 0.45;
+          gain.gain.setValueAtTime(0.0001, startAt);
+          gain.gain.exponentialRampToValueAtTime(Math.max(0.001, peakGain), startAt + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, endAt);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(startAt);
+          osc.stop(endAt + 0.01);
+          activeOscillators.push(osc);
+
+          t += step;
+          index++;
+        }
+        return true;
+      }
+
+      function getNotificationPermission() {
+        try {
+          if (!('Notification' in window)) return 'unsupported';
+          return Notification.permission || 'default';
+        } catch (e) {
+          return 'unsupported';
+        }
+      }
+
+      function requestNotificationPermission() {
+        try {
+          if (!('Notification' in window)) return Promise.resolve('unsupported');
+          return Notification.requestPermission();
+        } catch (e) {
+          return Promise.resolve('denied');
+        }
+      }
+
+      function showNotification(title, body, tag) {
+        try {
+          if (!('Notification' in window) || Notification.permission !== 'granted') return false;
+          var notif = new Notification(String(title || 'OpenFood'), {
+            body: String(body || ''),
+            icon: 'icons/Icon-192.png',
+            tag: String(tag || ('openfood_' + Date.now())),
+            renotify: true
+          });
+          notif.onclick = function() {
+            try { window.focus(); } catch (_) {}
+            notif.close();
+          };
+          return true;
+        } catch (e) {
+          return false;
+        }
+      }
+
+      function getStorage(key) {
+        try {
+          return window.localStorage ? window.localStorage.getItem(String(key)) : null;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function setStorage(key, value) {
+        try {
+          if (window.localStorage) {
+            window.localStorage.setItem(String(key), String(value));
+          }
+        } catch (e) {}
+      }
+
+      return {
+        unlockAudio: unlockAudio,
+        playBeep: playBeep,
+        getNotificationPermission: getNotificationPermission,
+        requestNotificationPermission: requestNotificationPermission,
+        showNotification: showNotification,
+        getStorage: getStorage,
+        setStorage: setStorage
+      };
+    })();
   </script>
 </head>
 <body>
-  <script src="flutter_bootstrap.js?v=20261204_promo_email_limit_v1" async></script>
+  <script src="flutter_bootstrap.js?v=20261205_notifications_v1" async></script>
 </body>
 </html>
