@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:openfood_models/openfood_models.dart';
+import '../../../../../services/restaurant_admin_service.dart';
 import '../../../../../theme/app_theme.dart';
 import '../../../../../widgets/glass_container.dart';
 import '../../../../../widgets/ovh_image_upload_field.dart';
+import '../../../../../widgets/restaurant_lifecycle_dialogs.dart';
 import '../../../../../widgets/stripe_connect_onboarding_panel.dart';
 
 class RestoInfoTab extends StatefulWidget {
@@ -32,9 +34,16 @@ class _RestoInfoTabState extends State<RestoInfoTab> {
   late String _feeShareMode;
   late String _stripeFeeMode;
   late bool _restaurantReceivesDeliveryFee;
+  late Future<RestaurantSalesSummary> _salesSummaryFuture;
   bool _isLoading = false;
 
   final Map<String, DaySchedule> _schedule = {};
+
+  String _normalizeStatus(RestaurantModel resto) {
+    if (!resto.isVisibleToCustomers) return RestaurantModel.hiddenStatus;
+    if (resto.status == 'inactif') return 'inactif';
+    return 'actif';
+  }
 
   @override
   void initState() {
@@ -56,10 +65,11 @@ class _RestoInfoTabState extends State<RestoInfoTab> {
               : widget.restaurant.startingPrice!.toStringAsFixed(2))
           : '',
     );
-    _status = widget.restaurant.status;
+    _status = _normalizeStatus(widget.restaurant);
     _commissionPercentCtrl = TextEditingController();
     _commissionFixedCtrl = TextEditingController();
     _initFeeShareFields();
+    _salesSummaryFuture = RestaurantAdminService.inspectRestaurantForDeletion(widget.restaurant.id);
 
     _initOpeningHours();
   }
@@ -109,9 +119,14 @@ class _RestoInfoTabState extends State<RestoInfoTab> {
       _igCtrl.text = widget.restaurant.instagram;
       _ttCtrl.text = widget.restaurant.tiktok;
       _stripeAccCtrl.text = widget.restaurant.stripeAccountId ?? '';
-      _status = widget.restaurant.status;
+      _status = _normalizeStatus(widget.restaurant);
       _initFeeShareFields();
       _initOpeningHours();
+      _salesSummaryFuture = RestaurantAdminService.inspectRestaurantForDeletion(widget.restaurant.id);
+    } else if (!_isLoading &&
+        (oldWidget.restaurant.status != widget.restaurant.status ||
+            oldWidget.restaurant.isDisabled != widget.restaurant.isDisabled)) {
+      _status = _normalizeStatus(widget.restaurant);
     } else if (!_isLoading && oldWidget.restaurant.openingHours != widget.restaurant.openingHours) {
       _initOpeningHours();
     }
@@ -265,6 +280,7 @@ class _RestoInfoTabState extends State<RestoInfoTab> {
         'stripeFeeMode': RestaurantFeeShareRule.normalizeStripeFeeMode(_stripeFeeMode),
         'restaurantReceivesDeliveryFee': _restaurantReceivesDeliveryFee,
         'status': _status,
+        'isDisabled': RestaurantModel.isHiddenStatus(_status),
         'openingHours': openingHoursMap,
         'startingPrice': startingPrice,
       };
@@ -625,6 +641,155 @@ class _RestoInfoTabState extends State<RestoInfoTab> {
     );
   }
 
+  Widget _buildLifecycleAdminSection() {
+    final bool isHidden = !widget.restaurant.isVisibleToCustomers;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: (isHidden ? Colors.orangeAccent : Colors.redAccent).withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: (isHidden ? Colors.orangeAccent : Colors.redAccent).withValues(alpha: 0.3),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                isHidden ? Icons.visibility_off : Icons.admin_panel_settings_outlined,
+                color: isHidden ? Colors.orangeAccent : Colors.redAccent,
+                size: 20,
+              ),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'Visibilité client & Suppression',
+                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Actualiser le compteur de ventes',
+                onPressed: () {
+                  setState(() {
+                    _salesSummaryFuture =
+                        RestaurantAdminService.inspectRestaurantForDeletion(widget.restaurant.id);
+                  });
+                },
+                icon: const Icon(Icons.refresh, color: Colors.white60, size: 18),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            isHidden
+                ? 'Ce restaurant est actuellement désactivé et masqué aux clients.'
+                : 'Désactivez ce restaurant pour le cacher aux clients tout en conservant l’historique, ou supprimez-le s’il n’a fait aucune vente.',
+            style: const TextStyle(color: Colors.white70, fontSize: 12.5),
+          ),
+          const SizedBox(height: 12),
+          FutureBuilder<RestaurantSalesSummary>(
+            future: _salesSummaryFuture,
+            builder: (context, snap) {
+              if (snap.connectionState == ConnectionState.waiting) {
+                return const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 6),
+                  child: SizedBox(
+                    height: 18,
+                    width: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.emeraldGreen),
+                  ),
+                );
+              }
+              final summary = snap.data;
+              if (summary == null) {
+                return const SizedBox.shrink();
+              }
+              return Wrap(
+                spacing: 12,
+                runSpacing: 10,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: (summary.canDelete ? AppTheme.emeraldGreen : Colors.orangeAccent)
+                          .withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: (summary.canDelete ? AppTheme.emeraldGreen : Colors.orangeAccent)
+                            .withValues(alpha: 0.5),
+                      ),
+                    ),
+                    child: Text(
+                      summary.canDelete
+                          ? '0 vente enregistrée • Suppression autorisée'
+                          : '${summary.salesCount} vente(s) • Suppression bloquée',
+                      style: TextStyle(
+                        color: summary.canDelete ? AppTheme.emeraldGreen : Colors.orangeAccent,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final changed = await RestaurantLifecycleDialogs.confirmAndToggleDisabled(
+                        context,
+                        widget.restaurant,
+                      );
+                      if (changed && mounted) {
+                        setState(() {
+                          _status = !widget.restaurant.isVisibleToCustomers
+                              ? 'actif'
+                              : RestaurantModel.hiddenStatus;
+                        });
+                      }
+                    },
+                    icon: Icon(
+                      isHidden ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                      size: 17,
+                    ),
+                    label: Text(isHidden ? 'Réactiver le restaurant' : 'Désactiver (cacher aux clients)'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: isHidden ? AppTheme.emeraldGreen : Colors.orangeAccent,
+                      side: BorderSide(
+                        color: (isHidden ? AppTheme.emeraldGreen : Colors.orangeAccent)
+                            .withValues(alpha: 0.55),
+                      ),
+                    ),
+                  ),
+                  ElevatedButton.icon(
+                    onPressed: () async {
+                      final deleted = await RestaurantLifecycleDialogs.confirmAndDeleteRestaurant(
+                        context,
+                        widget.restaurant,
+                      );
+                      if (deleted && context.mounted) {
+                        Navigator.of(context).pop();
+                      }
+                    },
+                    icon: const Icon(Icons.delete_outline, size: 17),
+                    label: Text(
+                      summary.canDelete ? 'Supprimer définitivement' : 'Supprimer (0 vente requis)',
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: summary.canDelete ? Colors.redAccent : Colors.white12,
+                      foregroundColor: summary.canDelete ? Colors.white : Colors.white54,
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildOpeningHoursSection(bool isMobile) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -959,17 +1124,21 @@ class _RestoInfoTabState extends State<RestoInfoTab> {
                     children: [
                       const Text('Statut : ', style: TextStyle(color: Colors.white70, fontSize: 15)),
                       const SizedBox(width: 12),
-                      DropdownButton<String>(
-                        value: _status,
-                        dropdownColor: AppTheme.darkBackground,
-                        style: const TextStyle(color: Colors.white, fontSize: 15),
-                        items: const [
-                          DropdownMenuItem(value: 'actif', child: Text('Ouvert / Actif', style: TextStyle(color: AppTheme.emeraldGreen))),
-                          DropdownMenuItem(value: 'inactif', child: Text('Fermé / Inactif', style: TextStyle(color: Colors.redAccent))),
-                        ],
-                        onChanged: (val) {
-                          if (val != null) setState(() => _status = val);
-                        },
+                      Expanded(
+                        child: DropdownButton<String>(
+                          value: _status,
+                          isExpanded: true,
+                          dropdownColor: AppTheme.darkBackground,
+                          style: const TextStyle(color: Colors.white, fontSize: 14),
+                          items: const [
+                            DropdownMenuItem(value: 'actif', child: Text('Ouvert / Actif (visible clients)', style: TextStyle(color: AppTheme.emeraldGreen))),
+                            DropdownMenuItem(value: 'inactif', child: Text('Fermé temporairement (visible)', style: TextStyle(color: Colors.orangeAccent))),
+                            DropdownMenuItem(value: RestaurantModel.hiddenStatus, child: Text('Désactivé (caché des clients)', style: TextStyle(color: Colors.redAccent))),
+                          ],
+                          onChanged: (val) {
+                            if (val != null) setState(() => _status = val);
+                          },
+                        ),
                       ),
                     ],
                   ),
@@ -994,10 +1163,11 @@ class _RestoInfoTabState extends State<RestoInfoTab> {
                       DropdownButton<String>(
                         value: _status,
                         dropdownColor: AppTheme.darkBackground,
-                        style: const TextStyle(color: Colors.white, fontSize: 16),
+                        style: const TextStyle(color: Colors.white, fontSize: 15),
                         items: const [
-                          DropdownMenuItem(value: 'actif', child: Text('Ouvert / Actif', style: TextStyle(color: AppTheme.emeraldGreen))),
-                          DropdownMenuItem(value: 'inactif', child: Text('Fermé / Inactif', style: TextStyle(color: Colors.redAccent))),
+                          DropdownMenuItem(value: 'actif', child: Text('Ouvert / Actif (visible clients)', style: TextStyle(color: AppTheme.emeraldGreen))),
+                          DropdownMenuItem(value: 'inactif', child: Text('Fermé temporairement (visible)', style: TextStyle(color: Colors.orangeAccent))),
+                          DropdownMenuItem(value: RestaurantModel.hiddenStatus, child: Text('Désactivé (caché des clients)', style: TextStyle(color: Colors.redAccent))),
                         ],
                         onChanged: (val) {
                           if (val != null) setState(() => _status = val);
@@ -1016,6 +1186,8 @@ class _RestoInfoTabState extends State<RestoInfoTab> {
                     ],
                   ),
                 ],
+                const Divider(color: Colors.white24, height: 36),
+                _buildLifecycleAdminSection(),
               ],
             ),
           ),

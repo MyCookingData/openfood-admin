@@ -4,10 +4,18 @@ import 'package:openfood_models/openfood_models.dart';
 import '../../../../theme/app_theme.dart';
 import '../../../../widgets/glass_container.dart';
 import '../../../../widgets/ovh_image_upload_field.dart';
+import '../../../../widgets/restaurant_lifecycle_dialogs.dart';
 import 'restaurant_details_page.dart';
 
-class RestaurantsListTab extends StatelessWidget {
+class RestaurantsListTab extends StatefulWidget {
   const RestaurantsListTab({super.key});
+
+  @override
+  State<RestaurantsListTab> createState() => _RestaurantsListTabState();
+}
+
+class _RestaurantsListTabState extends State<RestaurantsListTab> {
+  String _visibilityFilter = 'all';
 
   void _showAddRestaurantDialog(BuildContext context) {
     showDialog(
@@ -21,6 +29,23 @@ class RestaurantsListTab extends StatelessWidget {
       MaterialPageRoute(
         builder: (context) => RestaurantDetailsPage(restaurant: resto),
       ),
+    );
+  }
+
+  Widget _buildFilterChip(String id, String label, int count, Color color) {
+    final selected = _visibilityFilter == id;
+    return ChoiceChip(
+      label: Text('$label ($count)'),
+      selected: selected,
+      selectedColor: color.withValues(alpha: 0.22),
+      backgroundColor: Colors.white10,
+      labelStyle: TextStyle(
+        color: selected ? color : Colors.white70,
+        fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+        fontSize: 12.5,
+      ),
+      side: BorderSide(color: selected ? color : Colors.white24),
+      onSelected: (_) => setState(() => _visibilityFilter = id),
     );
   }
 
@@ -85,88 +110,190 @@ class RestaurantsListTab extends StatelessWidget {
                   );
                 }
 
-                final restaurants = snapshot.data!.docs.map((doc) {
-                  final data = doc.data() as Map<String, dynamic>;
+                final allRestaurants = snapshot.data!.docs.map((doc) {
+                  final data = Map<String, dynamic>.from(doc.data() as Map);
                   data['id'] = doc.id;
                   return RestaurantModel.fromJson(data);
                 }).toList();
 
-                return GridView.builder(
-                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                    maxCrossAxisExtent: 350,
-                    mainAxisExtent: 280,
-                    crossAxisSpacing: 16,
-                    mainAxisSpacing: 16,
-                  ),
-                  itemCount: restaurants.length,
-                  itemBuilder: (context, index) {
-                    final resto = restaurants[index];
-                    return InkWell(
-                      onTap: () => _navigateToDetails(context, resto),
-                      borderRadius: BorderRadius.circular(16),
-                      child: GlassContainer(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(8),
-                                child: resto.imageUrl.isNotEmpty
-                                    ? Image.network(
-                                        resto.imageUrl,
-                                        width: double.infinity,
-                                        fit: BoxFit.cover,
-                                        errorBuilder: (context, error, stackTrace) => _fallbackImage(),
-                                      )
-                                    : _fallbackImage(),
+                final visibleCount = allRestaurants.where((r) => r.isVisibleToCustomers).length;
+                final disabledCount = allRestaurants.length - visibleCount;
+
+                final restaurants = allRestaurants.where((r) {
+                  if (_visibilityFilter == 'visible') return r.isVisibleToCustomers;
+                  if (_visibilityFilter == 'disabled') return !r.isVisibleToCustomers;
+                  return true;
+                }).toList();
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 8,
+                      children: [
+                        _buildFilterChip('all', 'Tous', allRestaurants.length, Colors.white),
+                        _buildFilterChip('visible', 'Visibles clients', visibleCount, AppTheme.emeraldGreen),
+                        _buildFilterChip('disabled', 'Désactivés (cachés)', disabledCount, Colors.orangeAccent),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    Expanded(
+                      child: restaurants.isEmpty
+                          ? const GlassContainer(
+                              padding: EdgeInsets.all(24),
+                              child: Center(
+                                child: Text('Aucun restaurant dans cette catégorie', style: TextStyle(color: Colors.white70, fontSize: 16)),
                               ),
-                            ),
-                            const SizedBox(height: 12),
-                            Text(
-                              resto.name,
-                              style: const TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
+                            )
+                          : GridView.builder(
+                              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                                maxCrossAxisExtent: 350,
+                                mainAxisExtent: 325,
+                                crossAxisSpacing: 16,
+                                mainAxisSpacing: 16,
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            const SizedBox(height: 8),
-                            Row(
-                              children: [
-                                const Icon(Icons.location_on, color: Colors.white54, size: 16),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    resto.zone.isNotEmpty ? resto.zone : 'Zone inconnue',
-                                    style: const TextStyle(color: Colors.white70),
-                                    overflow: TextOverflow.ellipsis,
+                              itemCount: restaurants.length,
+                              itemBuilder: (context, index) {
+                                final resto = restaurants[index];
+                                final bool isHidden = !resto.isVisibleToCustomers;
+                                final bool isTempClosed = resto.isVisibleToCustomers && resto.status == 'inactif';
+                                final Color badgeColor = isHidden
+                                    ? Colors.redAccent
+                                    : (isTempClosed ? Colors.orangeAccent : AppTheme.emeraldGreen);
+                                final String badgeLabel = isHidden
+                                    ? 'Désactivé (caché)'
+                                    : (isTempClosed ? 'Fermé temp.' : 'Actif');
+
+                                return InkWell(
+                                  onTap: () => _navigateToDetails(context, resto),
+                                  borderRadius: BorderRadius.circular(16),
+                                  child: GlassContainer(
+                                    padding: const EdgeInsets.all(14),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Expanded(
+                                          child: Stack(
+                                            fit: StackFit.expand,
+                                            children: [
+                                              Opacity(
+                                                opacity: isHidden ? 0.5 : 1.0,
+                                                child: ClipRRect(
+                                                  borderRadius: BorderRadius.circular(8),
+                                                  child: resto.imageUrl.isNotEmpty
+                                                      ? Image.network(
+                                                          resto.imageUrl,
+                                                          width: double.infinity,
+                                                          fit: BoxFit.cover,
+                                                          errorBuilder: (context, error, stackTrace) => _fallbackImage(),
+                                                        )
+                                                      : _fallbackImage(),
+                                                ),
+                                              ),
+                                              if (isHidden)
+                                                Positioned(
+                                                  top: 8,
+                                                  left: 8,
+                                                  child: Container(
+                                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                                    decoration: BoxDecoration(
+                                                      color: Colors.black.withValues(alpha: 0.78),
+                                                      borderRadius: BorderRadius.circular(8),
+                                                      border: Border.all(color: Colors.redAccent.withValues(alpha: 0.6)),
+                                                    ),
+                                                    child: const Row(
+                                                      mainAxisSize: MainAxisSize.min,
+                                                      children: [
+                                                        Icon(Icons.visibility_off, color: Colors.redAccent, size: 13),
+                                                        SizedBox(width: 4),
+                                                        Text(
+                                                          'Caché aux clients',
+                                                          style: TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.bold),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                        ),
+                                        const SizedBox(height: 10),
+                                        Text(
+                                          resto.name,
+                                          style: const TextStyle(
+                                            fontSize: 17,
+                                            fontWeight: FontWeight.bold,
+                                            color: Colors.white,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                        const SizedBox(height: 6),
+                                        Row(
+                                          children: [
+                                            const Icon(Icons.location_on, color: Colors.white54, size: 15),
+                                            const SizedBox(width: 6),
+                                            Expanded(
+                                              child: Text(
+                                                resto.zone.isNotEmpty ? resto.zone : 'Zone inconnue',
+                                                style: const TextStyle(color: Colors.white70, fontSize: 12.5),
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ),
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                              decoration: BoxDecoration(
+                                                color: badgeColor.withValues(alpha: 0.18),
+                                                borderRadius: BorderRadius.circular(8),
+                                              ),
+                                              child: Text(badgeLabel, style: TextStyle(color: badgeColor, fontSize: 10, fontWeight: FontWeight.w600)),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 10),
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: OutlinedButton.icon(
+                                                onPressed: () => RestaurantLifecycleDialogs.confirmAndToggleDisabled(context, resto),
+                                                icon: Icon(
+                                                  isHidden ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                                                  size: 15,
+                                                ),
+                                                label: Text(
+                                                  isHidden ? 'Réactiver' : 'Désactiver',
+                                                  style: const TextStyle(fontSize: 12),
+                                                ),
+                                                style: OutlinedButton.styleFrom(
+                                                  foregroundColor: isHidden ? AppTheme.emeraldGreen : Colors.orangeAccent,
+                                                  side: BorderSide(
+                                                    color: (isHidden ? AppTheme.emeraldGreen : Colors.orangeAccent).withValues(alpha: 0.5),
+                                                  ),
+                                                  padding: const EdgeInsets.symmetric(vertical: 8),
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            IconButton(
+                                              tooltip: 'Supprimer (si aucune vente)',
+                                              onPressed: () => RestaurantLifecycleDialogs.confirmAndDeleteRestaurant(context, resto),
+                                              icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 20),
+                                              style: IconButton.styleFrom(
+                                                backgroundColor: Colors.redAccent.withValues(alpha: 0.12),
+                                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: resto.status == 'actif' ? AppTheme.emeraldGreen.withValues(alpha: 0.2) : Colors.redAccent.withValues(alpha: 0.2),
-                                    borderRadius: BorderRadius.circular(8)
-                                  ),
-                                  child: Text(resto.status, style: TextStyle(color: resto.status == 'actif' ? AppTheme.emeraldGreen : Colors.redAccent, fontSize: 10)),
-                                )
-                              ],
+                                );
+                              },
                             ),
-                            const SizedBox(height: 8),
-                            const Center(
-                              child: Text(
-                                "Appuyez pour configurer",
-                                style: TextStyle(color: AppTheme.emeraldGreen, fontSize: 12, fontWeight: FontWeight.bold),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
+                    ),
+                  ],
                 );
               },
             ),
