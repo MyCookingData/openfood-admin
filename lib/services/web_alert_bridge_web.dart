@@ -29,6 +29,9 @@ external JSString? _jsGetStorage(JSString key);
 @JS('openfoodAlerts.setStorage')
 external void _jsSetStorage(JSString key, JSString value);
 
+@JS('openfoodAlerts.openUrl')
+external JSBoolean _jsOpenUrl(JSString url);
+
 bool playWebBeep({
   required double volume,
   required double durationSec,
@@ -88,4 +91,12 @@ void writeWebStorage(String key, String value) {
   try {
     _jsSetStorage(key.toJS, value.toJS);
   } catch (_) {}
+}
+
+bool openExternalWebUrl(String url) {
+  try {
+    return _jsOpenUrl(url.toJS).toDart;
+  } catch (_) {
+    return false;
+  }
 }

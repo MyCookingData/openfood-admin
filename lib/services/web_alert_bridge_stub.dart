@@ -21,3 +21,5 @@ bool showWebBrowserNotification({
 String? readWebStorage(String key) => null;
 
 void writeWebStorage(String key, String value) {}
+
+bool openExternalWebUrl(String url) => false;

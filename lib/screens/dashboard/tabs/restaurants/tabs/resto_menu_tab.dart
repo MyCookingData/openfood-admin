@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:openfood_models/openfood_models.dart';
 import '../../../../../theme/app_theme.dart';
 import '../../../../../widgets/glass_container.dart';
+import '../../../../../widgets/menu_types_manager_dialog.dart';
 import '../../../../../widgets/ovh_image_upload_field.dart';
 
 class RestoMenuTab extends StatefulWidget {
@@ -83,6 +84,14 @@ class _RestoMenuTabState extends State<RestoMenuTab> {
         hasCustomOrder: widget.restaurant.categoryOrder.isNotEmpty,
         onSave: _saveCategoryOrder,
       ),
+    );
+  }
+
+  void _showMenuTypesDialog(BuildContext context, List<ProductModel> allProducts) {
+    MenuTypesManagerDialog.show(
+      context,
+      restaurant: widget.restaurant,
+      products: allProducts,
     );
   }
 
@@ -184,6 +193,7 @@ class _RestoMenuTabState extends State<RestoMenuTab> {
         isAvailable: product.isAvailable,
         linkedInventoryItemId: product.linkedInventoryItemId,
         modifierGroups: product.modifierGroups,
+        menuConfigs: product.menuConfigs,
         sortOrder: MenuOrderHelper.nextSortOrderForCategory(categoryProducts),
       );
       await docRef.set(duplicate.toJson());
@@ -285,6 +295,20 @@ class _RestoMenuTabState extends State<RestoMenuTab> {
                               spacing: 10,
                               runSpacing: 8,
                               children: [
+                                OutlinedButton.icon(
+                                  onPressed: () => _showMenuTypesDialog(context, products),
+                                  icon: const Icon(Icons.restaurant_menu, size: 18),
+                                  label: Text(
+                                    isMobile
+                                        ? 'Menus (${widget.restaurant.menuTypes.length})'
+                                        : 'Types de menus (${widget.restaurant.menuTypes.length})',
+                                  ),
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: Colors.amberAccent,
+                                    side: const BorderSide(color: Colors.amberAccent),
+                                    padding: EdgeInsets.symmetric(horizontal: isMobile ? 10 : 16, vertical: 12),
+                                  ),
+                                ),
                                 if (sortedCategories.length > 1)
                                   OutlinedButton.icon(
                                     onPressed: () => _showReorderCategoriesDialog(context, sortedCategories),
@@ -447,6 +471,32 @@ class _RestoMenuTabState extends State<RestoMenuTab> {
   ) {
     final canMoveUp = productIndex > 0;
     final canMoveDown = productIndex < categoryProducts.length - 1;
+    final baseTTC = MenuTypeModel.round2(product.priceHT * (1 + product.vatRate / 100));
+    final List<Widget> menuBadges = [];
+    for (final cfg in product.menuConfigs) {
+      if (!cfg.enabled) continue;
+      for (final mt in widget.restaurant.menuTypes) {
+        if (mt.id == cfg.menuTypeId) {
+          final menuTTC = mt.computeMenuPriceTTC(baseTTC, customMenuPriceTTC: cfg.customMenuPriceTTC);
+          final isCustom = cfg.customMenuPriceTTC != null && cfg.customMenuPriceTTC! > 0;
+          menuBadges.add(
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              decoration: BoxDecoration(
+                color: Colors.amberAccent.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: Colors.amberAccent.withValues(alpha: 0.4)),
+              ),
+              child: Text(
+                '${mt.name} • ${menuTTC.toStringAsFixed(2).replaceAll('.', ',')} €${isCustom ? ' (manuel)' : ''}',
+                style: const TextStyle(color: Colors.amberAccent, fontSize: 10.5, fontWeight: FontWeight.w600),
+              ),
+            ),
+          );
+          break;
+        }
+      }
+    }
 
     if (isMobile) {
       return Column(
@@ -507,6 +557,10 @@ class _RestoMenuTabState extends State<RestoMenuTab> {
           if (product.description.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(product.description, style: const TextStyle(color: Colors.white54, fontSize: 12), maxLines: 2, overflow: TextOverflow.ellipsis),
+          ],
+          if (menuBadges.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Wrap(spacing: 6, runSpacing: 4, children: menuBadges),
           ],
           const Divider(color: Colors.white10, height: 16),
           Wrap(
@@ -614,6 +668,10 @@ class _RestoMenuTabState extends State<RestoMenuTab> {
                     const Text('RUPTURE', style: TextStyle(color: Colors.redAccent, fontSize: 12, fontWeight: FontWeight.bold)),
                 ],
               ),
+              if (menuBadges.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Wrap(spacing: 6, runSpacing: 4, children: menuBadges),
+              ],
             ],
           ),
         ),
@@ -887,6 +945,8 @@ class _ProductDialogState extends State<_ProductDialog> {
   bool _isLoading = false;
 
   List<ProductModifierGroup> _modifierGroups = [];
+  final Map<String, bool> _menuEnabled = {};
+  final Map<String, TextEditingController> _menuCustomPriceCtrls = {};
 
   @override
   void initState() {
@@ -901,6 +961,38 @@ class _ProductDialogState extends State<_ProductDialog> {
       _currentVat = widget.product!.vatRate;
       _modifierGroups = List.from(widget.product!.modifierGroups);
     }
+    for (final mt in widget.restaurant.menuTypes) {
+      ProductMenuOptionConfig? existing;
+      if (widget.product != null) {
+        for (final c in widget.product!.menuConfigs) {
+          if (c.menuTypeId == mt.id) {
+            existing = c;
+            break;
+          }
+        }
+      }
+      _menuEnabled[mt.id] = existing?.enabled ?? false;
+      final cp = existing?.customMenuPriceTTC;
+      _menuCustomPriceCtrls[mt.id] = TextEditingController(
+        text: (cp != null && cp > 0) ? cp.toStringAsFixed(2) : '',
+      );
+    }
+    _priceCtrl.addListener(() {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _priceCtrl.dispose();
+    _descCtrl.dispose();
+    _imgCtrl.dispose();
+    _badgeCtrl.dispose();
+    for (final c in _menuCustomPriceCtrls.values) {
+      c.dispose();
+    }
+    super.dispose();
   }
 
   Future<void> _submit() async {
@@ -923,6 +1015,21 @@ class _ProductDialogState extends State<_ProductDialog> {
               widget.productsByCategory[_selectedCategoryName!] ?? const [],
             );
 
+      final List<ProductMenuOptionConfig> builtMenuConfigs = [];
+      for (final mt in widget.restaurant.menuTypes) {
+        if (_menuEnabled[mt.id] == true) {
+          final rawCustom = _menuCustomPriceCtrls[mt.id]?.text.trim().replaceAll(',', '.') ?? '';
+          final parsedCustom = rawCustom.isNotEmpty ? double.tryParse(rawCustom) : null;
+          builtMenuConfigs.add(
+            ProductMenuOptionConfig(
+              menuTypeId: mt.id,
+              enabled: true,
+              customMenuPriceTTC: (parsedCustom != null && parsedCustom > 0) ? parsedCustom : null,
+            ),
+          );
+        }
+      }
+
       final newProduct = ProductModel(
         id: docRef.id,
         restaurantId: widget.restaurant.id,
@@ -937,6 +1044,7 @@ class _ProductDialogState extends State<_ProductDialog> {
         isAvailable: widget.product?.isAvailable ?? true,
         linkedInventoryItemId: widget.product?.linkedInventoryItemId,
         modifierGroups: _modifierGroups,
+        menuConfigs: builtMenuConfigs,
         sortOrder: resolvedSortOrder,
       );
 
@@ -1114,7 +1222,107 @@ class _ProductDialogState extends State<_ProductDialog> {
             Text('$_currentVat %', style: const TextStyle(color: AppTheme.emeraldGreen, fontWeight: FontWeight.bold, fontSize: 18)),
           ],
         ),
+        const SizedBox(height: 18),
+        _buildMenuFormulasSection(),
       ],
+    );
+  }
+
+  Widget _buildMenuFormulasSection() {
+    final menuTypes = widget.restaurant.menuTypes;
+    final priceHT = double.tryParse(_priceCtrl.text.trim().replaceAll(',', '.')) ?? 0.0;
+    final baseTTC = MenuTypeModel.round2(priceHT * (1 + _currentVat / 100));
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.amberAccent.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.amberAccent.withValues(alpha: 0.28)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.restaurant_menu, color: Colors.amberAccent, size: 17),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Déclinaisons en Menu (optionnel)',
+                  style: TextStyle(color: Colors.amberAccent, fontWeight: FontWeight.bold, fontSize: 13.5),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          if (menuTypes.isEmpty)
+            const Text(
+              'Aucun type de menu créé pour ce restaurant. Utilisez le bouton « Types de menus » dans l’onglet Menu pour en créer.',
+              style: TextStyle(color: Colors.white54, fontSize: 12),
+            )
+          else
+            ...menuTypes.map((mt) {
+              final enabled = _menuEnabled[mt.id] ?? false;
+              final autoTTC = mt.computeMenuPriceTTC(baseTTC);
+              return Container(
+                margin: const EdgeInsets.only(top: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.22),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: enabled ? AppTheme.emeraldGreen.withValues(alpha: 0.45) : Colors.white12,
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Checkbox(
+                          value: enabled,
+                          activeColor: AppTheme.emeraldGreen,
+                          onChanged: (val) => setState(() => _menuEnabled[mt.id] = val ?? false),
+                        ),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(mt.name, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13)),
+                              Text(
+                                'Prix auto TTC : ${autoTTC.toStringAsFixed(2).replaceAll('.', ',')} €',
+                                style: const TextStyle(color: Colors.white54, fontSize: 11.5),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (enabled) ...[
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: _menuCustomPriceCtrls[mt.id],
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        style: const TextStyle(color: Colors.white, fontSize: 12.5),
+                        decoration: InputDecoration(
+                          isDense: true,
+                          labelText: 'Prix réel du menu TTC (€) — laisser vide pour prix auto',
+                          hintText: autoTTC.toStringAsFixed(2),
+                          hintStyle: const TextStyle(color: Colors.white30),
+                          labelStyle: const TextStyle(color: Colors.white60, fontSize: 11.5),
+                          enabledBorder: const OutlineInputBorder(borderSide: BorderSide(color: Colors.white24)),
+                          focusedBorder: const OutlineInputBorder(borderSide: BorderSide(color: AppTheme.emeraldGreen)),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              );
+            }),
+        ],
+      ),
     );
   }
 
