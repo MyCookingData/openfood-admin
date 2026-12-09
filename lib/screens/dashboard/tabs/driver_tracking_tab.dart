@@ -7,6 +7,7 @@ import 'package:openfood_models/openfood_models.dart';
 import '../../../services/driver_admin_service.dart';
 import '../../../theme/app_theme.dart';
 import '../../../widgets/glass_container.dart';
+import '../../../widgets/order_reassignment_dialog.dart';
 
 enum _DriverStatusFilter { all, online, onDelivery, offline, outdated }
 
@@ -958,13 +959,18 @@ class _DriverTrackingTabState extends State<DriverTrackingTab> {
                                                       Container(
                                                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                                         decoration: BoxDecoration(
-                                                          color: Colors.lightBlueAccent.withValues(alpha: 0.18),
+                                                          color: (row.activeOrders.first.isPickedUpByDriver
+                                                                  ? Colors.redAccent
+                                                                  : Colors.lightBlueAccent)
+                                                              .withValues(alpha: 0.18),
                                                           borderRadius: BorderRadius.circular(10),
                                                         ),
                                                         child: Text(
-                                                          'En course (#${row.activeOrders.first.shortOrderNumber})',
-                                                          style: const TextStyle(
-                                                            color: Colors.lightBlueAccent,
+                                                          'En course (#${row.activeOrders.first.shortOrderNumber}) • ${row.activeOrders.first.isPickedUpByDriver ? 'Récupérée' : 'Avant récup.'}',
+                                                          style: TextStyle(
+                                                            color: row.activeOrders.first.isPickedUpByDriver
+                                                                ? Colors.red.shade200
+                                                                : Colors.lightBlueAccent,
                                                             fontSize: 11.5,
                                                             fontWeight: FontWeight.bold,
                                                           ),
@@ -1110,6 +1116,47 @@ class _DriverTrackingTabState extends State<DriverTrackingTab> {
                                                     side: BorderSide(color: Colors.lightBlueAccent.withValues(alpha: 0.5)),
                                                   ),
                                                 ),
+                                                for (final activeOrder in row.activeOrders)
+                                                  if (activeOrder.isPickedUpByDriver)
+                                                    ElevatedButton.icon(
+                                                      onPressed: () {
+                                                        showDialog<bool>(
+                                                          context: context,
+                                                          builder: (_) => OrderReassignmentDialog(
+                                                            order: activeOrder,
+                                                            currentDriverName: row.name,
+                                                            currentDriverPhone: row.phone,
+                                                          ),
+                                                        );
+                                                      },
+                                                      icon: const Icon(Icons.warning_amber_rounded, size: 16),
+                                                      label: Text('Réaffecter #${activeOrder.shortOrderNumber} (déjà récupérée)'),
+                                                      style: ElevatedButton.styleFrom(
+                                                        backgroundColor: Colors.red.shade700,
+                                                        foregroundColor: Colors.white,
+                                                      ),
+                                                    )
+                                                  else
+                                                    OutlinedButton.icon(
+                                                      onPressed: () {
+                                                        showDialog<bool>(
+                                                          context: context,
+                                                          builder: (_) => OrderReassignmentDialog(
+                                                            order: activeOrder,
+                                                            currentDriverName: row.name,
+                                                            currentDriverPhone: row.phone,
+                                                          ),
+                                                        );
+                                                      },
+                                                      icon: const Icon(Icons.swap_horiz, size: 16, color: Colors.orangeAccent),
+                                                      label: Text(
+                                                        'Réaffecter #${activeOrder.shortOrderNumber}',
+                                                        style: const TextStyle(color: Colors.orangeAccent),
+                                                      ),
+                                                      style: OutlinedButton.styleFrom(
+                                                        side: BorderSide(color: Colors.orangeAccent.withValues(alpha: 0.55)),
+                                                      ),
+                                                    ),
                                               ],
                                             ),
                                           ],

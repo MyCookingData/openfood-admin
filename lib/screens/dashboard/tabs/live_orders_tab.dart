@@ -11,6 +11,7 @@ import '../../../services/order_push_service.dart';
 import '../../../theme/app_theme.dart';
 import '../../../widgets/glass_container.dart';
 import '../../../widgets/order_dispute_dialog.dart';
+import '../../../widgets/order_reassignment_dialog.dart';
 
 class LiveOrdersTab extends StatefulWidget {
   const LiveOrdersTab({super.key});
@@ -367,7 +368,7 @@ class _LiveOrdersTabState extends State<LiveOrdersTab> {
                       crossAxisCount = 2;
                     }
 
-                    final extent = gridConstraints.maxWidth < 650 ? 520.0 : 480.0;
+                    final extent = gridConstraints.maxWidth < 650 ? 575.0 : 535.0;
                     final spacing = gridConstraints.maxWidth < 650 ? 12.0 : 20.0;
 
                     return GridView.builder(
@@ -843,28 +844,190 @@ class _AdminOrderCardState extends State<_AdminOrderCard> {
           ),
           const SizedBox(height: 12),
           
-          // Driver Info
-          Container(
-             padding: const EdgeInsets.all(8),
-             decoration: BoxDecoration(color: Colors.blueAccent.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(8)),
-             child: Row(
-               children: [
-                 const Icon(Icons.delivery_dining, color: Colors.blueAccent, size: 16),
-                 const SizedBox(width: 8),
-                 Expanded(
-                   child: _isLoadingDriver 
-                     ? const Text('Chargement du livreur...', style: TextStyle(color: Colors.blueAccent, fontSize: 12))
-                     : Text(
-                         _driverName != null ? 'Livreur: $_driverName ($_driverPhone)' : 'Aucun livreur assigné',
-                         style: const TextStyle(color: Colors.blueAccent, fontSize: 12, fontWeight: FontWeight.bold),
-                         maxLines: 1,
-                         overflow: TextOverflow.ellipsis,
-                       ),
-                 ),
-               ],
-             ),
+          // Driver Info & Réaffectation
+          Builder(
+            builder: (context) {
+              final stage = DeliveryReassignmentHelper.resolveStage(order);
+              final resolvedDriverName = (_driverName ?? order.driverName ?? '').trim();
+              final resolvedDriverPhone = (_driverPhone ?? order.driverPhone ?? '').trim();
+              final bool isAfterPickup = stage == DeliveryReassignmentStage.afterPickup;
+              final bool isBeforePickup = stage == DeliveryReassignmentStage.beforePickup;
+              final bool isUnassignedReady = stage == DeliveryReassignmentStage.unassignedReady;
+
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: isAfterPickup
+                          ? Colors.redAccent.withValues(alpha: 0.12)
+                          : Colors.blueAccent.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(8),
+                      border: isAfterPickup
+                          ? Border.all(color: Colors.redAccent.withValues(alpha: 0.4))
+                          : null,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.delivery_dining,
+                              color: isAfterPickup ? Colors.redAccent : Colors.blueAccent,
+                              size: 16,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _isLoadingDriver && resolvedDriverName.isEmpty
+                                  ? const Text(
+                                      'Chargement du livreur...',
+                                      style: TextStyle(color: Colors.blueAccent, fontSize: 12),
+                                    )
+                                  : Text(
+                                      order.hasAssignedDriver
+                                          ? 'Livreur: ${resolvedDriverName.isNotEmpty ? resolvedDriverName : 'Livreur'}${resolvedDriverPhone.isNotEmpty ? ' ($resolvedDriverPhone)' : ''}'
+                                          : 'Aucun livreur assigné',
+                                      style: TextStyle(
+                                        color: isAfterPickup
+                                            ? Colors.red.shade200
+                                            : Colors.blueAccent,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                            ),
+                            if (order.reassignmentCount > 0)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: Colors.orangeAccent.withValues(alpha: 0.18),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  'Réaff. ${order.reassignmentCount}x',
+                                  style: const TextStyle(
+                                    color: Colors.orangeAccent,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        if (order.hasAssignedDriver) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            order.isPickedUpByDriver
+                                ? 'Récupérée au resto à ${DateFormat('HH:mm').format(order.pickedUpAt!)}'
+                                : 'Assignée • En attente de récupération au resto',
+                            style: TextStyle(
+                              color: order.isPickedUpByDriver
+                                  ? Colors.red.shade200
+                                  : Colors.orangeAccent,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (!_isProcessingAction &&
+                      (isBeforePickup || isAfterPickup || isUnassignedReady)) ...[
+                    const SizedBox(height: 6),
+                    if (isAfterPickup)
+                      ElevatedButton.icon(
+                        onPressed: () {
+                          showDialog<bool>(
+                            context: context,
+                            builder: (_) => OrderReassignmentDialog(
+                              order: order,
+                              currentDriverName: resolvedDriverName,
+                              currentDriverPhone: resolvedDriverPhone,
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.warning_amber_rounded, size: 15),
+                        label: const Text(
+                          'Réaffecter (déjà récupérée)',
+                          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.red.shade700,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                      )
+                    else if (isBeforePickup)
+                      OutlinedButton.icon(
+                        onPressed: () {
+                          showDialog<bool>(
+                            context: context,
+                            builder: (_) => OrderReassignmentDialog(
+                              order: order,
+                              currentDriverName: resolvedDriverName,
+                              currentDriverPhone: resolvedDriverPhone,
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.swap_horiz, size: 15, color: Colors.orangeAccent),
+                        label: const Text(
+                          'Réaffecter la livraison',
+                          style: TextStyle(
+                            color: Colors.orangeAccent,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          side: BorderSide(color: Colors.orangeAccent.withValues(alpha: 0.65)),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                      )
+                    else
+                      OutlinedButton.icon(
+                        onPressed: () {
+                          showDialog<bool>(
+                            context: context,
+                            builder: (_) => OrderReassignmentDialog(order: order),
+                          );
+                        },
+                        icon: const Icon(
+                          Icons.person_add_alt_1,
+                          size: 15,
+                          color: AppTheme.emeraldGreen,
+                        ),
+                        label: const Text(
+                          'Affecter un livreur',
+                          style: TextStyle(
+                            color: AppTheme.emeraldGreen,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          side: BorderSide(
+                            color: AppTheme.emeraldGreen.withValues(alpha: 0.65),
+                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                      ),
+                  ],
+                ],
+              );
+            },
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
 
           Expanded(
             child: ListView.separated(

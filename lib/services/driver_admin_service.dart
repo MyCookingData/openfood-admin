@@ -4,6 +4,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:openfood_models/openfood_models.dart';
+import 'order_push_service.dart';
 import 'web_alert_bridge.dart';
 
 class DriverPushResult {
@@ -19,6 +21,35 @@ class DriverPushResult {
     this.sentCount = 0,
     this.failedCount = 0,
     this.error,
+  });
+}
+
+/// Levée si le livreur a récupéré la commande au restaurant entre l'ouverture du dialogue
+/// et la validation d'une réaffectation « avant récupération ».
+class DeliveryPickupStateChangedException implements Exception {
+  final String message;
+  const DeliveryPickupStateChangedException(this.message);
+  @override
+  String toString() => message;
+}
+
+class DeliveryReassignmentResult {
+  final bool success;
+  final bool afterPickup;
+  final DeliveryReassignmentMode mode;
+  final String? previousDriverName;
+  final String? newDriverName;
+  final DriverPushResult? previousDriverPush;
+  final DriverPushResult? targetPush;
+
+  const DeliveryReassignmentResult({
+    required this.success,
+    required this.afterPickup,
+    required this.mode,
+    this.previousDriverName,
+    this.newDriverName,
+    this.previousDriverPush,
+    this.targetPush,
   });
 }
 
@@ -68,13 +99,17 @@ class DriverAdminService {
     );
   }
 
-  /// Envoie une notification Push FCM HTTP v1 (demande de mise à jour, message, déconnexion) via OVH PHP.
+  /// Envoie une notification Push FCM HTTP v1 (demande de mise à jour, message, déconnexion, réaffectation) via OVH PHP.
   static Future<DriverPushResult> sendDriverPush({
     required String type,
     String? driverId,
     bool sendToAll = false,
     String? message,
     String? latestVersion,
+    String? orderId,
+    bool afterPickup = false,
+    bool onlyOnline = false,
+    String? excludeDriverId,
   }) async {
     try {
       final idToken = await FirebaseAuth.instance.currentUser?.getIdToken();
@@ -92,6 +127,11 @@ class DriverAdminService {
         if (message != null && message.trim().isNotEmpty) 'message': message.trim(),
         if (latestVersion != null && latestVersion.trim().isNotEmpty)
           'latestVersion': latestVersion.trim(),
+        if (orderId != null && orderId.trim().isNotEmpty) 'orderId': orderId.trim(),
+        if (afterPickup) 'afterPickup': true,
+        if (onlyOnline) 'onlyOnline': true,
+        if (excludeDriverId != null && excludeDriverId.trim().isNotEmpty)
+          'excludeDriverId': excludeDriverId.trim(),
       };
 
       final response = await http
@@ -176,5 +216,124 @@ class DriverAdminService {
     if (waNum == null) return false;
     final uri = 'https://wa.me/$waNum?text=${Uri.encodeComponent(body)}';
     return openExternalWebUrl(uri);
+  }
+
+  /// Réaffecte atomiquement une livraison (remise en libre-service ou attribution directe)
+  /// en vérifiant en transaction Firestore si le livreur vient de récupérer la commande.
+  static Future<DeliveryReassignmentResult> reassignDelivery({
+    required String orderId,
+    required DeliveryReassignmentMode mode,
+    required bool confirmedAfterPickupWarning,
+    String? reason,
+    String? newDriverId,
+    String? newDriverName,
+    String? newDriverPhone,
+    bool notifyDrivers = true,
+  }) async {
+    final currentUser = FirebaseAuth.instance.currentUser;
+    if (currentUser == null) {
+      throw Exception('Authentification Admin requise.');
+    }
+
+    final orderRef = _firestore.collection('orders').doc(orderId);
+    late OrderModel liveOrder;
+
+    await _firestore.runTransaction((tx) async {
+      final snap = await tx.get(orderRef);
+      if (!snap.exists || snap.data() == null) {
+        throw Exception('Commande introuvable ($orderId).');
+      }
+      liveOrder = OrderModel.fromFirestore(snap);
+      if (liveOrder.status == 3 || liveOrder.status == 4) {
+        throw Exception('Impossible : cette commande est déjà livrée ou annulée.');
+      }
+      if (liveOrder.isClickAndCollect) {
+        throw Exception('Commande Click & Collect non éligible à la livraison.');
+      }
+      if (liveOrder.isPickedUpByDriver && !confirmedAfterPickupWarning) {
+        throw const DeliveryPickupStateChangedException(
+          'Le livreur vient tout juste de récupérer la commande au restaurant ! Utilisez le bouton rouge de réaffectation après prise en charge.',
+        );
+      }
+
+      final updateMap = DeliveryReassignmentHelper.buildReassignmentPayload(
+        order: liveOrder,
+        mode: mode,
+        confirmedAfterPickupWarning: confirmedAfterPickupWarning,
+        adminUid: currentUser.uid,
+        adminEmail: currentUser.email,
+        reason: reason,
+        newDriverId: newDriverId,
+        newDriverName: newDriverName,
+        newDriverPhone: newDriverPhone,
+      );
+      updateMap['updatedAt'] = FieldValue.serverTimestamp();
+      tx.update(orderRef, updateMap);
+    });
+
+    final previousDriverId = (liveOrder.driverId ?? '').trim();
+    final previousDriverName = (liveOrder.driverName ?? '').trim();
+    final shortNum = liveOrder.shortOrderNumber;
+    final cleanReason = (reason ?? '').trim();
+    final afterPickup = liveOrder.isPickedUpByDriver;
+
+    DriverPushResult? previousPush;
+    DriverPushResult? targetPush;
+
+    if (notifyDrivers) {
+      if (previousDriverId.isNotEmpty) {
+        final String prevMessage = afterPickup
+            ? '⚠️ La livraison #$shortNum (${liveOrder.restaurantName}) a été réaffectée après prise en charge${cleanReason.isNotEmpty ? ' ($cleanReason)' : ''}. Merci de contacter immédiatement l’équipe OpenFood.'
+            : 'La livraison #$shortNum (${liveOrder.restaurantName}) vous a été retirée pour réaffectation${cleanReason.isNotEmpty ? ' ($cleanReason)' : ''}.';
+        previousPush = await sendDriverPush(
+          type: 'delivery_reassigned_away',
+          driverId: previousDriverId,
+          orderId: orderId,
+          afterPickup: afterPickup,
+          message: prevMessage,
+        );
+      }
+
+      if (mode == DeliveryReassignmentMode.directDriver &&
+          newDriverId != null &&
+          newDriverId.trim().isNotEmpty) {
+        final targetMessage = afterPickup
+            ? '⚠️ Course urgente réaffectée : #$shortNum (${liveOrder.restaurantName}). Vérifiez les consignes de reprise avec l’administration.'
+            : 'Course #$shortNum (${liveOrder.restaurantName}) → ${liveOrder.deliveryAddress ?? 'Client'} vous a été assignée.';
+        targetPush = await sendDriverPush(
+          type: 'delivery_assigned',
+          driverId: newDriverId.trim(),
+          orderId: orderId,
+          afterPickup: afterPickup,
+          message: targetMessage,
+        );
+        unawaited(
+          OrderPushService.notifyDriverAssigned(
+            orderId: orderId,
+            driverName: newDriverName,
+          ),
+        );
+      } else if (mode == DeliveryReassignmentMode.returnToPool && liveOrder.status == 2) {
+        targetPush = await sendDriverPush(
+          type: 'delivery_available',
+          sendToAll: true,
+          onlyOnline: true,
+          excludeDriverId: previousDriverId.isNotEmpty ? previousDriverId : null,
+          orderId: orderId,
+          message:
+              'Course #$shortNum (${liveOrder.restaurantName}) → ${liveOrder.deliveryAddress ?? 'Client'} remise en libre-service.',
+        );
+      }
+    }
+
+    return DeliveryReassignmentResult(
+      success: true,
+      afterPickup: afterPickup,
+      mode: mode,
+      previousDriverName: previousDriverName.isNotEmpty ? previousDriverName : null,
+      newDriverName: mode == DeliveryReassignmentMode.directDriver ? newDriverName : null,
+      previousDriverPush: previousPush,
+      targetPush: targetPush,
+    );
   }
 }

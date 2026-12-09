@@ -38,4 +38,36 @@ class OrderPushService {
       debugPrint('OrderPushService warning ($orderId): $e');
     }
   }
+
+  static Future<void> notifyDriverAssigned({
+    required String orderId,
+    String? driverName,
+  }) async {
+    try {
+      final idToken = await FirebaseAuth.instance.currentUser?.getIdToken();
+      if (idToken == null || idToken.isEmpty) return;
+
+      final cleanName = driverName?.trim();
+      final payload = <String, dynamic>{
+        'orderId': orderId,
+        'event': 'driver_assigned',
+        'status': 2,
+        if (cleanName != null && cleanName.isNotEmpty) 'driverName': cleanName,
+      };
+
+      await http
+          .post(
+            Uri.parse(_endpoint),
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $idToken',
+              'X-Firebase-Token': idToken,
+            },
+            body: jsonEncode(payload),
+          )
+          .timeout(const Duration(seconds: 10));
+    } catch (e) {
+      debugPrint('OrderPushService notifyDriverAssigned warning ($orderId): $e');
+    }
+  }
 }
