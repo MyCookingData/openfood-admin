@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:openfood_models/openfood_models.dart';
 import '../theme/app_theme.dart';
+import '../services/inventory_sync_service.dart';
 import 'glass_container.dart';
 
 /// Gestionnaire complet des types de menus d'un restaurant :
@@ -207,9 +208,17 @@ class _MenuTypesManagerDialogState extends State<MenuTypesManagerDialog> {
         await batch.commit();
       }
 
+      final syncRes = await InventorySyncService.syncRestaurantOptionsToInventory(
+        restaurantId: widget.restaurant.id,
+        restaurantName: widget.restaurant.name,
+      );
+      final syncedMenuTypes = syncRes.updatedMenuTypes.isNotEmpty
+          ? syncRes.updatedMenuTypes
+          : updatedTypes;
+
       if (mounted) {
         setState(() {
-          _menuTypes = updatedTypes;
+          _menuTypes = syncedMenuTypes;
           _productsSnapshot = updatedProducts;
         });
         ScaffoldMessenger.of(context).showSnackBar(
@@ -987,6 +996,20 @@ class _MenuTypeEditorDialogState extends State<_MenuTypeEditorDialog> {
                                                                 onChanged: (v) => opt.extraPrice = double.tryParse(v.replaceAll(',', '.')) ?? 0.0,
                                                               ),
                                                             ),
+                                                            if (!opt.isAvailable)
+                                                              Container(
+                                                                margin: const EdgeInsets.only(left: 6),
+                                                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                                decoration: BoxDecoration(
+                                                                  color: Colors.redAccent.withValues(alpha: 0.2),
+                                                                  borderRadius: BorderRadius.circular(6),
+                                                                  border: Border.all(color: Colors.redAccent.withValues(alpha: 0.5)),
+                                                                ),
+                                                                child: const Text(
+                                                                  'Rupture',
+                                                                  style: TextStyle(color: Colors.redAccent, fontSize: 10.5, fontWeight: FontWeight.bold),
+                                                                ),
+                                                              ),
                                                             IconButton(
                                                               icon: const Icon(Icons.close, size: 16, color: Colors.redAccent),
                                                               onPressed: () => setState(() => group.options.removeAt(oIdx)),

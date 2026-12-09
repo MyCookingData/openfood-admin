@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:openfood_models/openfood_models.dart';
 import '../../../../../theme/app_theme.dart';
+import '../../../../../services/inventory_sync_service.dart';
 import '../../../../../widgets/glass_container.dart';
 import '../../../../../widgets/menu_types_manager_dialog.dart';
 import '../../../../../widgets/ovh_image_upload_field.dart';
@@ -1049,6 +1050,12 @@ class _ProductDialogState extends State<_ProductDialog> {
       );
 
       await docRef.set(newProduct.toJson());
+      if (_modifierGroups.isNotEmpty) {
+        await InventorySyncService.syncRestaurantOptionsToInventory(
+          restaurantId: widget.restaurant.id,
+          restaurantName: widget.restaurant.name,
+        );
+      }
       if (mounted) Navigator.of(context).pop();
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erreur: $e')));
