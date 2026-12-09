@@ -1,0 +1,1147 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <title>OpenFood — Documentation Globale Fonctionnelle & Technique</title>
+  <style>
+    :root {
+      --bg: #0a0f14;
+      --bg-elev: #111922;
+      --bg-card: rgba(17, 25, 34, 0.86);
+      --border: rgba(255, 255, 255, 0.09);
+      --border-em: rgba(16, 185, 129, 0.35);
+      --emerald: #10b981;
+      --emerald-soft: rgba(16, 185, 129, 0.14);
+      --amber: #f59e0b;
+      --blue: #38bdf8;
+      --red: #f87171;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --code-bg: #080c10;
+      --sidebar-w: 270px;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: radial-gradient(circle at top right, rgba(16, 185, 129, 0.09), transparent 45%), var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      font-size: 14px;
+    }
+
+    /* Layout */
+    .layout {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    aside.sidebar {
+      width: var(--sidebar-w);
+      position: fixed;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      background: #080c11;
+      border-right: 1px solid var(--border);
+      padding: 18px 14px;
+      overflow-y: auto;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: var(--emerald-soft);
+      border: 1px solid var(--border-em);
+    }
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--emerald);
+      box-shadow: 0 0 10px var(--emerald);
+      flex-shrink: 0;
+    }
+    .brand-title { font-weight: 700; font-size: 13.5px; color: #fff; }
+    .brand-sub { font-size: 11px; color: var(--emerald); }
+
+    .search-box {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .search-box input {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+      color: #fff;
+      font-size: 12.5px;
+      outline: none;
+    }
+    .search-box input:focus { border-color: var(--emerald); }
+    .btn-clear {
+      background: var(--bg-elev);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 9px;
+      cursor: pointer;
+      font-size: 12px;
+    }
+    .btn-clear:hover { color: #fff; border-color: var(--emerald); }
+
+    .nav-group-label {
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      padding: 4px 8px 0;
+      font-weight: 700;
+    }
+    nav.toc {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    nav.toc a {
+      text-decoration: none;
+      color: var(--muted);
+      padding: 7px 10px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      border-left: 2px solid transparent;
+      transition: all 0.15s ease;
+    }
+    nav.toc a:hover, nav.toc a.active {
+      color: #fff;
+      background: rgba(16, 185, 129, 0.1);
+      border-left-color: var(--emerald);
+    }
+
+    .sidebar-footer {
+      margin-top: auto;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    main.content {
+      margin-left: var(--sidebar-w);
+      flex: 1;
+      padding: 26px 30px 64px;
+      max-width: 1280px;
+    }
+
+    /* Mobile toggle */
+    .mobile-bar {
+      display: none;
+      position: sticky;
+      top: 0;
+      z-index: 25;
+      background: #080c11;
+      border-bottom: 1px solid var(--border);
+      padding: 10px 14px;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .btn-menu {
+      background: var(--emerald-soft);
+      color: var(--emerald);
+      border: 1px solid var(--border-em);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+
+    /* Hero + KPIs */
+    .hero {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(17, 25, 34, 0.92));
+      border: 1px solid var(--border-em);
+      border-radius: 16px;
+      padding: 20px 22px;
+      margin-bottom: 22px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .hero h1 {
+      margin: 0 0 4px;
+      font-size: 22px;
+      color: #fff;
+    }
+    .hero p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(110px, 1fr));
+      gap: 10px;
+      width: 100%;
+    }
+    .kpi {
+      background: rgba(8, 12, 16, 0.72);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .kpi .val { font-size: 19px; font-weight: 800; color: var(--emerald); }
+    .kpi .lbl { font-size: 11px; color: var(--muted); }
+
+    /* Sections & Cards */
+    section.doc-section {
+      margin-bottom: 34px;
+      scroll-margin-top: 20px;
+    }
+    .sec-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+      margin-bottom: 14px;
+    }
+    .sec-num {
+      background: var(--emerald-soft);
+      color: var(--emerald);
+      border: 1px solid var(--border-em);
+      border-radius: 8px;
+      padding: 2px 9px;
+      font-weight: 800;
+      font-size: 12px;
+    }
+    .sec-head h2 {
+      margin: 0;
+      font-size: 18px;
+      color: #fff;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+    }
+    .card h3 {
+      margin: 0 0 8px;
+      font-size: 14px;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    ul.compact {
+      margin: 0;
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    ul.compact li { color: var(--text); font-size: 13px; }
+    ul.compact li strong { color: #fff; }
+
+    /* Badges */
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+    .b-em { background: rgba(16,185,129,0.14); color: var(--emerald); border-color: rgba(16,185,129,0.35); }
+    .b-bl { background: rgba(56,189,248,0.14); color: var(--blue); border-color: rgba(56,189,248,0.35); }
+    .b-am { background: rgba(245,158,11,0.14); color: var(--amber); border-color: rgba(245,158,11,0.35); }
+    .b-rd { background: rgba(248,113,113,0.14); color: var(--red); border-color: rgba(248,113,113,0.35); }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      padding: 1px 5px;
+      border-radius: 5px;
+      font-size: 11.5px;
+      color: #a7f3d0;
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--bg-elev);
+      margin-bottom: 14px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+    th, td {
+      text-align: left;
+      padding: 8px 11px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      background: rgba(255, 255, 255, 0.03);
+      color: #fff;
+      font-weight: 700;
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(255, 255, 255, 0.02); }
+
+    /* Mermaid Diagrams */
+    .diagram-card {
+      background: #0d141c;
+      border: 1px solid var(--border-em);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 16px;
+    }
+    .diagram-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      gap: 8px;
+    }
+    .diagram-title {
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--emerald);
+    }
+    .btn-zoom {
+      background: rgba(255,255,255,0.06);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .btn-zoom:hover { border-color: var(--emerald); color: #fff; }
+    .mermaid-box {
+      overflow-x: auto;
+      display: flex;
+      justify-content: center;
+      padding: 6px 0;
+      cursor: zoom-in;
+    }
+    .mermaid-box svg {
+      max-width: 100%;
+      height: auto;
+    }
+
+    /* Lightbox Modal */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(4, 7, 10, 0.9);
+      z-index: 100;
+      padding: 24px;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-inner {
+      background: #0d141c;
+      border: 1px solid var(--border-em);
+      border-radius: 14px;
+      width: 96vw;
+      height: 90vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .modal-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .modal-body {
+      flex: 1;
+      overflow: auto;
+      padding: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-body svg {
+      width: auto;
+      max-width: none;
+      min-width: 65vw;
+      height: auto;
+    }
+
+    .hidden-search { display: none !important; }
+    .empty-search {
+      display: none;
+      padding: 24px;
+      text-align: center;
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+      color: var(--muted);
+      margin-bottom: 20px;
+    }
+
+    @media (max-width: 960px) {
+      .mobile-bar { display: flex; }
+      aside.sidebar {
+        transform: translateX(-100%);
+        transition: transform 0.2s ease;
+        top: 46px;
+      }
+      aside.sidebar.open { transform: translateX(0); }
+      main.content {
+        margin-left: 0;
+        padding: 16px 14px 48px;
+      }
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    }
+
+    @media print {
+      aside.sidebar, .mobile-bar, .btn-zoom { display: none !important; }
+      main.content { margin-left: 0 !important; max-width: 100% !important; padding: 0 !important; }
+      body { background: #fff; color: #111; }
+      .card, .diagram-card, .table-wrap, .hero {
+        background: #fff !important;
+        color: #111 !important;
+        border-color: #ccc !important;
+        break-inside: avoid;
+      }
+      h1, h2, h3, th, td, li, strong { color: #111 !important; }
+      code { background: #f3f4f6 !important; color: #065f46 !important; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="mobile-bar">
+  <button class="btn-menu" onclick="toggleSidebar()">☰ Sommaire</button>
+  <span style="font-weight:700;color:#fff;font-size:13px;">OpenFood Docs</span>
+  <button class="btn-clear" onclick="window.print()">PDF</button>
+</div>
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-dot"></div>
+      <div>
+        <div class="brand-title">OPENFOOD DOCS</div>
+        <div class="brand-sub">Fonctionnel & Technique</div>
+      </div>
+    </div>
+
+    <div class="search-box">
+      <input id="searchInput" type="search" placeholder="Filtrer (ex: Stripe, Menu, FCM...)" oninput="filterDocs()" />
+      <button class="btn-clear" onclick="resetSearch()" title="Réinitialiser">✕</button>
+    </div>
+
+    <div class="nav-group-label">Sommaire</div>
+    <nav class="toc" id="tocNav">
+      <a href="#sec-1" data-sec="sec-1">1. Vue d’ensemble & Architecture</a>
+      <a href="#sec-2" data-sec="sec-2">2. Modèle de Données & Firestore</a>
+      <a href="#sec-3" data-sec="sec-3">3. Parcours par Acteur</a>
+      <a href="#sec-4" data-sec="sec-4">4. Flux Critiques & Moteurs</a>
+      <a href="#sec-5" data-sec="sec-5">5. Référence API Backend</a>
+      <a href="#sec-6" data-sec="sec-6">6. CI/CD, Tests & Runbook</a>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div>Build Mobile : <code>1.0.3+33</code></div>
+      <div>Portails Web : <code>openfood.fr/admin</code> &amp; <code>/restaurateur</code></div>
+      <div>Cliquer sur un schéma pour zoomer.</div>
+    </div>
+  </aside>
+
+  <main class="content">
+    <div class="hero">
+      <div>
+        <h1>OpenFood — Documentation Globale</h1>
+        <p>Architecture multi-applications, modèle Firestore, moteurs métier, API PHP/Stripe/FCM et chaîne de déploiement.</p>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi"><div class="val">6</div><div class="lbl">Dépôts Git</div></div>
+        <div class="kpi"><div class="val">10</div><div class="lbl">Collections Firestore</div></div>
+        <div class="kpi"><div class="val">14+1</div><div class="lbl">Onglets Admin</div></div>
+        <div class="kpi"><div class="val">14</div><div class="lbl">Endpoints API OVH</div></div>
+        <div class="kpi"><div class="val">53/53</div><div class="lbl">Tests Unitaires Dart</div></div>
+      </div>
+    </div>
+
+    <div id="emptySearch" class="empty-search">Aucun bloc ne correspond au filtre saisi.</div>
+
+    <!-- SECTION 1 -->
+    <section id="sec-1" class="doc-section">
+      <div class="sec-head">
+        <span class="sec-num">01</span>
+        <h2>Vue d’ensemble &amp; Architecture Système</h2>
+      </div>
+
+      <div class="grid-2">
+        <div class="card searchable">
+          <h3>Acteurs &amp; Surfaces</h3>
+          <ul class="compact">
+            <li><strong>Client</strong> : App mobile Android / iOS (<code>openfood-mobile</code>) — découverte, commande, paiement, suivi app fermée.</li>
+            <li><strong>Restaurateur</strong> : App mobile + Portail Web (<code>openfood.fr/restaurateur/</code>) — commandes live, bip, menus, stock.</li>
+            <li><strong>Livreur</strong> : App mobile (rôle <code>livreur</code>) — disponibilité GPS, courses, historique, notifications Push.</li>
+            <li><strong>Administrateur</strong> : Portail Web (<code>openfood.fr/admin/</code>) — pilotage global, Stripe Connect, fiscalité, suivi livreurs, docs.</li>
+          </ul>
+        </div>
+        <div class="card searchable">
+          <h3>Stack Technique</h3>
+          <ul class="compact">
+            <li><strong>Frontend</strong> : Flutter / Dart SDK <code>&gt;=3.0.0</code>, Provider, <code>cloud_firestore</code>, <code>flutter_stripe</code>, <code>fl_chart</code>.</li>
+            <li><strong>Cloud &amp; Auth</strong> : Firebase Auth (JWT), Cloud Firestore, Firebase Cloud Messaging (HTTP v1).</li>
+            <li><strong>Backend OVH</strong> : PHP 8+ (<code>https://openfood.fr/api/</code>) + Cron J+5 + Cloud Functions Node.js.</li>
+            <li><strong>Paiement</strong> : Stripe Connect Express (<em>Separate Charges &amp; Transfers</em>).</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="table-wrap searchable">
+        <table>
+          <thead>
+            <tr><th>Dépôt</th><th>Technologie</th><th>Rôle principal</th><th>Cible / Production</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>openfood-models</code></td><td>Package Dart</td><td>Modèles métier &amp; helpers partagés (calculs TVA, commissions, menus, stock)</td><td>Dépendance locale des 3 apps Flutter</td></tr>
+            <tr><td><code>openfood-mobile</code></td><td>Flutter iOS/Android</td><td>App unifiée Client / Restaurateur / Livreur (<code>1.0.3+33</code>)</td><td>Google Play (Internal) &amp; TestFlight</td></tr>
+            <tr><td><code>openfood-admin</code></td><td>Flutter Web</td><td>Console d’administration globale (14 onglets + Documentation)</td><td><code>https://openfood.fr/admin/</code></td></tr>
+            <tr><td><code>openfood-restaurateur</code></td><td>Flutter Web</td><td>Espace partenaire restaurant (6 onglets)</td><td><code>https://openfood.fr/restaurateur/</code></td></tr>
+            <tr><td><code>openfood-backend</code></td><td>PHP + Node.js + Rules</td><td>API Stripe/FCM/Email, Cron J+5, Cloud Functions, <code>firestore.rules</code></td><td><code>https://openfood.fr/api/</code></td></tr>
+            <tr><td><code>openfood-landing</code></td><td>HTML / CSS / JS / PHP</td><td>Site vitrine, CGU, confidentialité, suppression compte, upload médias</td><td><code>https://openfood.fr/</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="diagram-card searchable">
+        <div class="diagram-head">
+          <span class="diagram-title">Schéma 1 — Architecture Globale OpenFood</span>
+          <button class="btn-zoom" onclick="zoomDiagram(this)">Agrandir</button>
+        </div>
+        <div class="mermaid-box">
+          <div class="mermaid">
+flowchart TB
+  subgraph Clients["Surfaces Utilisateurs"]
+    Mob["App Mobile Flutter (Client / Livreur / Resto)"]
+    Adm["Portail Admin Web (openfood.fr/admin)"]
+    Res["Portail Restaurateur Web (openfood.fr/restaurateur)"]
+    Land["Site Vitrine & Legal (openfood.fr)"]
+  end
+
+  subgraph Shared["Package Partage"]
+    Models["openfood-models (MenuType, Order, InventorySync, FeeShare, Tax)"]
+  end
+
+  subgraph Firebase["Firebase Cloud"]
+    Auth["Firebase Auth (JWT)"]
+    FS["Cloud Firestore (Temps reel)"]
+    FCM["FCM HTTP v1 (Push App Fermee)"]
+  end
+
+  subgraph OVH["Hebergement OVH"]
+    API["API PHP (openfood.fr/api)"]
+    Cron["Cron J+5 (Transferts Restos)"]
+    Media["Stockage Medias OVH (upload / list / delete)"]
+  end
+
+  Stripe["Stripe Connect Express (Charges & Transfers)"]
+
+  Mob --> Models
+  Adm --> Models
+  Res --> Models
+
+  Mob --> Auth
+  Adm --> Auth
+  Res --> Auth
+
+  Mob <--> FS
+  Adm <--> FS
+  Res <--> FS
+
+  Mob --> API
+  Adm --> API
+  Res --> API
+  Land --> Media
+  Adm --> Media
+
+  API --> Stripe
+  API --> FCM
+  API --> FS
+  Cron --> API
+  FCM --> Mob
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 2 -->
+    <section id="sec-2" class="doc-section">
+      <div class="sec-head">
+        <span class="sec-num">02</span>
+        <h2>Modèle de Données &amp; Base Firestore</h2>
+      </div>
+
+      <div class="table-wrap searchable">
+        <table>
+          <thead>
+            <tr><th>Collection</th><th>Clés / Champs critiques</th><th>Producteur</th><th>Consommateur</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>users</code></td><td><code>role</code>, <code>restaurantId</code>, <code>fcmToken</code>, <code>isOnline</code>, <code>onlineSince</code>, <code>lastSeenAt</code>, <code>forceSignOutAt</code>, <code>recentSessions</code>, <code>appVersion</code>, <code>appBuildNumber</code>, <code>stripeAccountId</code></td><td>Mobile, Admin, Backend</td><td>Admin, Mobile, API PHP</td></tr>
+            <tr><td><code>restaurants</code></td><td><code>name</code>, <code>menuTypes[]</code> (<code>contentGroups</code>, <code>pricingMode</code>, <code>roundingMode</code>), <code>openingHours</code>, <code>status</code>, <code>isDisabled</code>, <code>feeShare</code>, <code>stripeAccountId</code></td><td>Admin, Resto</td><td>Mobile, API PHP</td></tr>
+            <tr><td><code>products</code></td><td><code>restaurantId</code>, <code>priceHT</code>, <code>vatRate</code>, <code>isAvailable</code>, <code>linkedInventoryItemId</code>, <code>modifierGroups[]</code>, <code>menuConfigs[]</code> (<code>customMenuPriceTTC</code>), <code>sortOrder</code></td><td>Admin, Resto</td><td>Mobile, Sync Inventaire</td></tr>
+            <tr><td><code>inventory_items</code></td><td><code>restaurantId</code>, <code>name</code>, <code>isAvailable</code></td><td>Admin, Resto, Sync</td><td>Admin, Resto</td></tr>
+            <tr><td><code>orders</code></td><td><code>status</code> (0..4), <code>items[]</code>, <code>userId</code>, <code>restaurantId</code>, <code>driverId</code>, <code>paymentIntentId</code>, <code>promoCode</code>, <code>deliveryFee</code>, <code>restaurantAmount</code>, <code>transferStatus</code>, <code>disputeStatus</code></td><td>Mobile</td><td>Mobile, Admin, Resto, Cron</td></tr>
+            <tr><td><code>promo_codes</code></td><td><code>code</code>, <code>discountType</code>, <code>value</code>, <code>fundedBy</code>, <code>restrictedEmail</code>, <code>usedBy[]</code>, <code>expiresAt</code></td><td>Admin</td><td>Mobile Checkout, Admin</td></tr>
+            <tr><td><code>carousels</code></td><td><code>title</code>, <code>actionType</code> (<code>open_product</code>, <code>open_promo_code</code>), <code>targetId</code>, <code>gradientColors</code></td><td>Admin</td><td>Mobile Explorer</td></tr>
+            <tr><td><code>categories</code></td><td><code>name</code>, <code>order</code>, <code>icon</code> / <code>image</code></td><td>Admin</td><td>Mobile, Admin, Resto</td></tr>
+            <tr><td><code>settings</code></td><td><code>delivery_pricing</code> (grille tarifaire dynamique), <code>app_config</code> (version min/dernière build)</td><td>Admin</td><td>Mobile Cart, Suivi Livreurs</td></tr>
+            <tr><td><code>analytics_events</code></td><td><code>eventType</code>, <code>userId</code>, <code>restaurantId</code>, <code>timestamp</code></td><td>Mobile</td><td>Admin Statistiques</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="diagram-card searchable">
+        <div class="diagram-head">
+          <span class="diagram-title">Schéma 2 — Entité-Relation Firestore (ERD)</span>
+          <button class="btn-zoom" onclick="zoomDiagram(this)">Agrandir</button>
+        </div>
+        <div class="mermaid-box">
+          <div class="mermaid">
+erDiagram
+  RESTAURANTS ||--o{ PRODUCTS : "propose"
+  RESTAURANTS ||--o{ INVENTORY_ITEMS : "gere stock"
+  RESTAURANTS ||--o{ ORDERS : "recoit"
+  USERS ||--o{ ORDERS : "commande"
+  USERS ||--o{ ORDERS : "livre (driverId)"
+  INVENTORY_ITEMS ||--o{ PRODUCTS : "linkedInventoryItemId"
+  PROMO_CODES ||--o{ ORDERS : "remise"
+
+  RESTAURANTS {
+    string id PK
+    string name
+    bool isDisabled
+    string status
+    array menuTypes
+    string stripeAccountId
+  }
+  PRODUCTS {
+    string id PK
+    string restaurantId FK
+    double priceHT
+    double vatRate
+    bool isAvailable
+    string linkedInventoryItemId FK
+    array modifierGroups
+    array menuConfigs
+  }
+  INVENTORY_ITEMS {
+    string id PK
+    string restaurantId FK
+    string name
+    bool isAvailable
+  }
+  ORDERS {
+    string id PK
+    string userId FK
+    string restaurantId FK
+    string driverId FK
+    int status
+    string paymentIntentId
+    double totalTTC
+    string transferStatus
+  }
+  USERS {
+    string uid PK
+    string role
+    string email
+    bool isOnline
+    timestamp onlineSince
+    timestamp forceSignOutAt
+    int appBuildNumber
+    string fcmToken
+  }
+  PROMO_CODES {
+    string id PK
+    string code
+    string fundedBy
+    string restrictedEmail
+  }
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card searchable">
+          <h3>Helpers Métier (<code>openfood-models</code>)</h3>
+          <ul class="compact">
+            <li><code>MenuTypeModel</code> : prix auto <code>+€</code> / <code>+%</code>, arrondis <code>,49</code> / <code>,99</code>, <code>computeMenuDeltaHT()</code>.</li>
+            <li><code>InventorySyncHelper</code> : normalisation noms, propagation <code>isAvailable</code> sur <code>menuTypes</code> &amp; <code>modifierGroups</code>.</li>
+            <li><code>RestaurantFeeShareHelper</code> : split 78% resto / 22% OpenFood, <code>food_only</code>, <code>custom</code>, frais Stripe.</li>
+            <li><code>TaxDeclarationHelper</code> : ventilation TVA multi-taux Martinique, CA3, micro-entreprise, exports CSV UTF-8.</li>
+            <li><code>DriverPayoutHelper</code> &amp; <code>OpeningHoursHelper</code> : calcul parts livreur, garde horaires d’ouverture.</li>
+          </ul>
+        </div>
+        <div class="card searchable">
+          <h3>Sécurité &amp; RBAC</h3>
+          <ul class="compact">
+            <li><strong>Firestore Rules</strong> : rôles <code>isAdmin()</code>, <code>isRestaurateur(restaurantId)</code>, <code>isLivreur()</code>.</li>
+            <li><strong>Isolation Commandes</strong> : lecture restreinte au client, resto concerné, livreur assigné ou admin.</li>
+            <li><strong>Anti-escalade <code>users</code></strong> : création client uniquement ; champs <code>role</code>, <code>isAdmin</code>, <code>customClaims</code> verrouillés.</li>
+            <li><strong>API PHP OVH</strong> : vérification systématique du JWT Firebase (<code>Authorization: Bearer</code> / <code>X-Firebase-Token</code>) + contrôle rôle admin.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 3 -->
+    <section id="sec-3" class="doc-section">
+      <div class="sec-head">
+        <span class="sec-num">03</span>
+        <h2>Parcours Fonctionnels par Acteur</h2>
+      </div>
+
+      <div class="grid-2">
+        <div class="card searchable">
+          <h3>Mobile Client <span class="badge b-em">openfood-mobile</span></h3>
+          <ul class="compact">
+            <li><strong>Catalogue filtré</strong> : masque automatiquement les restaurants désactivés ou cachés ; bloque la commande hors horaires.</li>
+            <li><strong>Personnalisation &amp; Menus</strong> (<code>PersoModal</code>) : choix <em>Seul</em> ou formule <em>Menu</em> avec groupes inclus, supplément HT exact et options en rupture grisées.</li>
+            <li><strong>Panier &amp; Promos</strong> : livraison dynamique (<code>DeliveryPricingModel</code>), codes promo email unique (<code>restrictedEmail</code>), financement partagé/plateforme.</li>
+            <li><strong>Suivi &amp; Compte</strong> : notifications Push FCM même app fermée + suppression de compte RGPD.</li>
+          </ul>
+        </div>
+
+        <div class="card searchable">
+          <h3>Mobile Livreur <span class="badge b-bl">openfood-mobile</span></h3>
+          <ul class="compact">
+            <li><strong>Statut en ligne</strong> : passage En ligne / Hors ligne enregistré avec <code>onlineSince</code>, heartbeat 60 s (<code>lastSeenAt</code>) et historique <code>recentSessions</code>.</li>
+            <li><strong>Courses</strong> : vue des commandes prêtes (<code>status == 1</code>), prise en charge (<code>status == 2</code>), livraison (<code>status == 3</code>) déclenchant le transfert Stripe.</li>
+            <li><strong>Contrôle Admin distant</strong> : écoute temps réel de <code>isOnline</code> et <code>forceSignOutAt</code> (déconnexion automatique Firebase Auth).</li>
+            <li><strong>Mises à jour</strong> : réception Push <code>eventType == app_update</code> ouvrant directement Play Store / App Store.</li>
+          </ul>
+        </div>
+
+        <div class="card searchable">
+          <h3>Portail Restaurateur <span class="badge b-am">openfood.fr/restaurateur/</span></h3>
+          <ul class="compact">
+            <li><strong>Vue d’ensemble &amp; Commandes Live</strong> : acceptation/avancement des commandes + bip sonore Web Audio réglable (volume &amp; durée) + alerte navigateur.</li>
+            <li><strong>Menus &amp; Plats</strong> : gestion des types de menus (<code>MenuTypesManagerDialog</code>), options, ordre d’affichage, prix réel manuel par produit.</li>
+            <li><strong>Inventaire Synchronisé</strong> : recherche, filtres stock/rupture, compteur menus impactés, bouton <em>Synchroniser Menus &amp; Plats</em>.</li>
+            <li><strong>Informations &amp; Fiscalité</strong> : horaires d’ouverture, TVA, assistant déclarations &amp; exports CSV.</li>
+          </ul>
+        </div>
+
+        <div class="card searchable">
+          <h3>Portail Admin (14 Onglets + Docs) <span class="badge b-em">openfood.fr/admin/</span></h3>
+          <ul class="compact">
+            <li><strong>Opérations Live</strong> : Commandes Live, Statistiques, Logistique carte, Suivi Livreurs (en ligne, historique, déconnexion forcée, Push MAJ / SMS / WhatsApp).</li>
+            <li><strong>Partenaires &amp; Catalogue</strong> : Restaurants (désactivation, suppression sécurisée si 0 vente, Stripe Express), Inventaire Global, Catégories, Bannières, Photos OVH.</li>
+            <li><strong>Finance &amp; Marketing</strong> : Tarifs Livraison, Paiements Livreurs, Taxes &amp; Fiscalité (litiges/gels J+5), Utilisateurs, Codes Promo (+ historique).</li>
+            <li><strong>Documentation</strong> : centre documentaire fonctionnel/technique intégré avec schémas zoomables et export PDF.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 4 -->
+    <section id="sec-4" class="doc-section">
+      <div class="sec-head">
+        <span class="sec-num">04</span>
+        <h2>Flux Critiques &amp; Moteurs Métier</h2>
+      </div>
+
+      <div class="diagram-card searchable">
+        <div class="diagram-head">
+          <span class="diagram-title">Schéma 3 — Cycle de Vie d’une Commande</span>
+          <button class="btn-zoom" onclick="zoomDiagram(this)">Agrandir</button>
+        </div>
+        <div class="mermaid-box">
+          <div class="mermaid">
+stateDiagram-v2
+  [*] --> EnAttente : "status 0 - Paiement Stripe"
+  EnAttente --> Preparation : "status 1 - Acceptee Resto"
+  EnAttente --> Annulee : "status 4 - Refus ou Annulation"
+  Preparation --> EnLivraison : "status 2 - Recuperee Livreur"
+  Preparation --> Annulee : "status 4 - Remboursement"
+  EnLivraison --> Livree : "status 3 - Remise Client"
+  Livree --> TransfertLivreur : "Immediat Stripe Connect"
+  Livree --> TransfertRestoJ5 : "J+5 Cron sauf Litige"
+          </div>
+        </div>
+      </div>
+
+      <div class="diagram-card searchable">
+        <div class="diagram-head">
+          <span class="diagram-title">Schéma 4 — Paiement &amp; Ventilation Stripe Connect (Separate Charges &amp; Transfers)</span>
+          <button class="btn-zoom" onclick="zoomDiagram(this)">Agrandir</button>
+        </div>
+        <div class="mermaid-box">
+          <div class="mermaid">
+sequenceDiagram
+  participant C as Client Mobile
+  participant API as API PHP OVH
+  participant ST as Stripe Connect
+  participant L as Livreur
+  participant CR as Cron J+5
+
+  C->>API: POST create_payment_intent.php
+  API->>ST: PaymentIntent (transfer_group = orderId)
+  ST-->>C: client_secret
+  C->>ST: Confirmation carte / Apple Pay
+  C->>API: Creation commande status 0/1 + email facture
+
+  L->>API: Livraison terminee (status 3) -> transfer_order_driver.php
+  API->>ST: Transfer part livreur vers acct_driver
+
+  CR->>API: Cron quotidien cron_restaurant_transfers.php
+  API->>API: Controle delai J+5 et absence de litige
+  API->>ST: Transfer net restaurant vers acct_resto
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-3">
+        <div class="card searchable">
+          <h3>Ventilation Financière</h3>
+          <ul class="compact">
+            <li>Défaut : <code>78%</code> panier HT/TTC resto, <code>22%</code> OpenFood.</li>
+            <li>Modes alternatifs : <code>food_only</code>, <code>custom</code> (% + fixe), <code>full_total</code>.</li>
+            <li>Frais Stripe : plateforme, <code>split_50</code> ou restaurant.</li>
+            <li>Promo : <code>shared</code>, <code>openfood</code>, <code>restaurant</code> ou <code>delivery_fee</code>.</li>
+          </ul>
+        </div>
+        <div class="card searchable">
+          <h3>Tarification Menus</h3>
+          <ul class="compact">
+            <li>Formule auto : base <code>+€</code> ou base <code>+%</code>.</li>
+            <li>Arrondi psychologique : aucun, <code>,49</code>, <code>,99</code> ou plus proche <code>,49 / ,99</code>.</li>
+            <li>Plancher garanti : jamais inférieur au prix seul si supplément &ge; 0.</li>
+            <li>Surcharge manuelle : prix réel TTC prioritaire par produit.</li>
+          </ul>
+        </div>
+        <div class="card searchable">
+          <h3>Fiscalité &amp; TVA</h3>
+          <ul class="compact">
+            <li>Ventilation multi-taux (ex. Martinique 2,1% / 8,5%).</li>
+            <li>Proratisation automatique des remises promo sur chaque tranche TVA.</li>
+            <li>Régimes supportés : CA3 réel, franchise en base, micro-entreprise.</li>
+            <li>Exports CSV comptables UTF-8 BOM (séparateur <code>;</code>).</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="diagram-card searchable">
+        <div class="diagram-head">
+          <span class="diagram-title">Schéma 5 — Moteur de Synchronisation Inventaire (Menus + Plats + Mobile)</span>
+          <button class="btn-zoom" onclick="zoomDiagram(this)">Agrandir</button>
+        </div>
+        <div class="mermaid-box">
+          <div class="mermaid">
+flowchart LR
+  UI["Switch Stock (Admin ou Resto)"] --> SVC["InventorySyncService.setItemAvailability"]
+  SVC --> INV["inventory_items/{id}.isAvailable"]
+  SVC --> HELPER["InventorySyncHelper (Match ID ou Nom normalise)"]
+  HELPER --> RESTO["restaurants/{id}.menuTypes.contentGroups"]
+  HELPER --> PROD["products/{id}.modifierGroups & isAvailable"]
+  RESTO --> MOB["PersoModal Client (Grise / Bloque ruptures en direct)"]
+  PROD --> MOB
+          </div>
+        </div>
+      </div>
+
+      <div class="diagram-card searchable">
+        <div class="diagram-head">
+          <span class="diagram-title">Schéma 6 — Notifications Temps Réel (Web Bip &amp; Mobile App Fermée)</span>
+          <button class="btn-zoom" onclick="zoomDiagram(this)">Agrandir</button>
+        </div>
+        <div class="mermaid-box">
+          <div class="mermaid">
+sequenceDiagram
+  participant EV as Evenement Firestore (Commande / Admin)
+  participant WEB as Portails Web (Admin / Resto)
+  participant PHP as API Push FCM v1 (OVH)
+  participant FCM as Firebase Cloud Messaging
+  participant MOB as App Mobile (App fermee ou ouverte)
+
+  EV-->>WEB: Snapshot stream nouvelles commandes / statuts
+  WEB->>WEB: Web Audio API (bip volume + duree) & Notification Browser
+
+  EV->>PHP: POST send_order_notification.php ou send_driver_notification.php
+  PHP->>FCM: Message FCM HTTP v1 (token utilisateur + payload)
+  FCM-->>MOB: Notification reveil OS (client ou livreur)
+  MOB->>MOB: Ouverture suivi commande ou popup MAJ Store
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 5 -->
+    <section id="sec-5" class="doc-section">
+      <div class="sec-head">
+        <span class="sec-num">05</span>
+        <h2>Référence API Backend (<code>https://openfood.fr/api/</code>)</h2>
+      </div>
+
+      <div class="table-wrap searchable">
+        <table>
+          <thead>
+            <tr><th>Endpoint / Script</th><th>Méthode</th><th>Auth / Rôle</th><th>Responsabilité</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>create_payment_intent.php</code></td><td><span class="badge b-em">POST</span></td><td>Client JWT</td><td>Crée un PaymentIntent Stripe avec <code>transfer_group</code> et métadonnées fiscales.</td></tr>
+            <tr><td><code>manage_payment_intent.php</code></td><td><span class="badge b-em">POST</span></td><td>Auth JWT</td><td>Capture, annule ou rembourse un PaymentIntent existant.</td></tr>
+            <tr><td><code>stripe_connect.php</code></td><td><span class="badge b-em">POST</span></td><td>Admin JWT</td><td>Gestion comptes Stripe Connect Express et vérification statut KYC.</td></tr>
+            <tr><td><code>stripe_connect_start.php</code></td><td><span class="badge b-bl">GET/POST</span></td><td>Partenaire / Admin</td><td>Génère le lien d’onboarding Stripe Connect (retour <code>stripe-connect-return.html</code>).</td></tr>
+            <tr><td><code>transfer_order_driver.php</code></td><td><span class="badge b-em">POST</span></td><td>Livreur / Admin</td><td>Exécute le virement Stripe Connect vers le livreur au passage <code>status == 3</code>.</td></tr>
+            <tr><td><code>pay_driver_stripe.php</code></td><td><span class="badge b-em">POST</span></td><td>Admin JWT</td><td>Virement manuel groupé ou unitaire vers le compte Stripe du livreur.</td></tr>
+            <tr><td><code>process_restaurant_transfers.php</code></td><td><span class="badge b-em">POST</span></td><td>Admin JWT / Interne</td><td>Traite les virements restaurants éligibles (J+5 et sans litige).</td></tr>
+            <tr><td><code>cron_restaurant_transfers.php</code></td><td><span class="badge b-am">CLI Cron</span></td><td>Serveur OVH</td><td>Tâche planifiée quotidienne appelant <code>process_restaurant_transfers.php</code>.</td></tr>
+            <tr><td><code>manage_order_dispute.php</code></td><td><span class="badge b-em">POST</span></td><td>Admin JWT</td><td>Gel J+5 sur litige, résolution ou remboursement Stripe partiel/total.</td></tr>
+            <tr><td><code>send_order_email.php</code></td><td><span class="badge b-em">POST</span></td><td>Auth JWT</td><td>Envoi email confirmation &amp; facture détaillée (client / restaurant).</td></tr>
+            <tr><td><code>send_order_notification.php</code></td><td><span class="badge b-em">POST</span></td><td>Auth JWT</td><td>Push FCM HTTP v1 sur création, changement de statut, assignation, retrait.</td></tr>
+            <tr><td><code>send_driver_notification.php</code></td><td><span class="badge b-em">POST</span></td><td>Admin JWT</td><td>Push FCM HTTP v1 livreurs : <code>app_update</code>, <code>force_offline</code>, <code>custom_message</code>.</td></tr>
+            <tr><td><code>delete_user_account.php</code></td><td><span class="badge b-rd">POST</span></td><td>Admin JWT</td><td>Suppression compte Firebase Auth + nettoyage Firestore.</td></tr>
+            <tr><td><code>upload.php / list_media.php / delete_media.php</code></td><td><span class="badge b-bl">POST/GET</span></td><td>Admin / Resto</td><td>Hébergement, listing et suppression d’images sur le serveur OVH.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SECTION 6 -->
+    <section id="sec-6" class="doc-section">
+      <div class="sec-head">
+        <span class="sec-num">06</span>
+        <h2>Déploiement, CI/CD, Tests &amp; Runbook</h2>
+      </div>
+
+      <div class="diagram-card searchable">
+        <div class="diagram-head">
+          <span class="diagram-title">Schéma 7 — Chaîne de Compilation &amp; Publication</span>
+          <button class="btn-zoom" onclick="zoomDiagram(this)">Agrandir</button>
+        </div>
+        <div class="mermaid-box">
+          <div class="mermaid">
+flowchart LR
+  MOD["1. openfood-models (dart analyze & push main)"] --> TEST["2. openfood-mobile (flutter test - 53/53)"]
+  TEST --> WEB["3a. Web Admin & Resto (flutter build web --base-href)"]
+  WEB --> FTP["OVH FTP (deploy_admin_to_ovh.py & deploy_restaurateur_to_ovh.py)"]
+  MOD --> API["3b. Backend PHP (deploy_stripe_api_to_ovh.py)"]
+  TEST --> AAB["3c. Android AAB (flutter build appbundle -> playstore_publish.js)"]
+  TEST --> IOS["3d. iOS IPA (codemagic.yaml ios-release -> ios_publish.js -> TestFlight)"]
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card searchable">
+          <h3>Scripts &amp; Commandes de Release (<code>tools/</code>)</h3>
+          <ul class="compact">
+            <li><strong>Admin Web</strong> : <code>flutter build web --release --base-href /admin/</code> &rarr; <code>python tools/deploy_admin_to_ovh.py</code></li>
+            <li><strong>Resto Web</strong> : <code>flutter build web --release --base-href /restaurateur/</code> &rarr; <code>python tools/deploy_restaurateur_to_ovh.py</code></li>
+            <li><strong>API PHP OVH</strong> : <code>python tools/deploy_stripe_api_to_ovh.py</code></li>
+            <li><strong>Android Play Store</strong> : <code>flutter build appbundle --release</code> &rarr; <code>node tools/playstore_publish.js --track internal --status completed</code></li>
+            <li><strong>iOS TestFlight</strong> : <code>node tools/ios_publish.js --start --workflow ios-release --branch main</code> (suivi via <code>--status &lt;id&gt;</code>)</li>
+            <li><strong>Règles Firestore</strong> : <code>node tools/deploy_firestore_rules.js</code></li>
+          </ul>
+        </div>
+        <div class="card searchable">
+          <h3>Runbook Incidents Fréquents</h3>
+          <ul class="compact">
+            <li><strong>Page blanche Admin / Resto</strong> : vérifier <code>&lt;base href="/admin/"&gt;</code> ou <code>/restaurateur/</code> (refusé automatiquement par les scripts Python si absent).</li>
+            <li><strong>Ancienne version en cache</strong> : incrémenter le paramètre <code>?v=...</code> sur <code>flutter_bootstrap.js</code> dans <code>web/index.html</code>.</li>
+            <li><strong>Bip sonore muet sur navigateur</strong> : l’utilisateur doit cliquer une fois sur la page ou sur <em>Activer le bip</em> (politique autoplay navigateur).</li>
+            <li><strong>Option menu non grisée en rupture</strong> : cliquer sur <em>Synchroniser Menus &amp; Plats</em> dans l’onglet Inventaire pour lier les IDs manquants.</li>
+            <li><strong>Build iOS en file <code>waiting</code></strong> : normal sur runner macOS partagé Codemagic (~15–25 min de queue puis ~18 min de build).</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Modal Zoom Mermaid -->
+<div class="modal-backdrop" id="zoomModal" onclick="if(event.target===this) closeZoom()">
+  <div class="modal-inner">
+    <div class="modal-top">
+      <strong id="zoomTitle" style="color:#10b981;font-size:14px;">Schéma</strong>
+      <button class="btn-clear" onclick="closeZoom()">Fermer (Échap)</button>
+    </div>
+    <div class="modal-body" id="zoomBody"></div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<script>
+  (function initMermaid() {
+    if (window.mermaid) {
+      window.mermaid.initialize({
+        startOnLoad: true,
+        theme: 'base',
+        darkMode: true,
+        securityLevel: 'loose',
+        flowchart: { htmlLabels: false, curve: 'basis' },
+        themeVariables: {
+          background: '#0d141c',
+          primaryColor: '#15202b',
+          primaryTextColor: '#e5e7eb',
+          primaryBorderColor: '#10b981',
+          lineColor: '#34d399',
+          secondaryColor: '#111922',
+          tertiaryColor: '#1f2937',
+          noteBkgColor: '#15202b',
+          noteTextColor: '#e5e7eb',
+          actorBkg: '#15202b',
+          actorBorder: '#10b981',
+          actorTextColor: '#ffffff',
+          signalColor: '#34d399',
+          signalTextColor: '#e5e7eb'
+        }
+      });
+    }
+  })();
+
+  function toggleSidebar() {
+    document.getElementById('sidebar').classList.toggle('open');
+  }
+
+  function resetSearch() {
+    const inp = document.getElementById('searchInput');
+    inp.value = '';
+    filterDocs();
+  }
+
+  function filterDocs() {
+    const q = document.getElementById('searchInput').value.trim().toLowerCase();
+    const sections = document.querySelectorAll('section.doc-section');
+    let visibleSections = 0;
+
+    sections.forEach(sec => {
+      const blocks = sec.querySelectorAll('.searchable');
+      let secMatches = 0;
+      if (!q) {
+        blocks.forEach(b => b.classList.remove('hidden-search'));
+        sec.classList.remove('hidden-search');
+        visibleSections++;
+        return;
+      }
+      const secTitle = sec.querySelector('h2') ? sec.querySelector('h2').innerText.toLowerCase() : '';
+      const titleHit = secTitle.includes(q);
+      blocks.forEach(b => {
+        const match = titleHit || b.innerText.toLowerCase().includes(q);
+        b.classList.toggle('hidden-search', !match);
+        if (match) secMatches++;
+      });
+      sec.classList.toggle('hidden-search', secMatches === 0);
+      if (secMatches > 0) visibleSections++;
+    });
+
+    document.getElementById('emptySearch').style.display = visibleSections === 0 ? 'block' : 'none';
+  }
+
+  function zoomDiagram(btn) {
+    const card = btn.closest('.diagram-card');
+    const title = card.querySelector('.diagram-title').innerText;
+    const svg = card.querySelector('.mermaid-box svg');
+    if (!svg) return;
+    document.getElementById('zoomTitle').innerText = title;
+    const body = document.getElementById('zoomBody');
+    body.innerHTML = '';
+    body.appendChild(svg.cloneNode(true));
+    document.getElementById('zoomModal').classList.add('open');
+  }
+
+  function closeZoom() {
+    document.getElementById('zoomModal').classList.remove('open');
+  }
+
+  document.addEventListener('click', function(e) {
+    const box = e.target.closest('.mermaid-box');
+    if (box) {
+      const btn = box.closest('.diagram-card').querySelector('.btn-zoom');
+      if (btn) zoomDiagram(btn);
+    }
+    if (e.target.matches('nav.toc a')) {
+      document.getElementById('sidebar').classList.remove('open');
+    }
+  });
+
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') closeZoom();
+  });
+
+  // Scroll spy for sidebar
+  const tocLinks = document.querySelectorAll('nav.toc a');
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        const id = entry.target.getAttribute('id');
+        tocLinks.forEach(a => a.classList.toggle('active', a.dataset.sec === id));
+      }
+    });
+  }, { rootMargin: '-20% 0px -70% 0px' });
+  document.querySelectorAll('section.doc-section').forEach(s => observer.observe(s));
+
+  // Communication depuis le portail Admin Flutter
+  window.addEventListener('message', function(event) {
+    const data = event && event.data;
+    if (!data || typeof data !== 'object') return;
+    if (data.type === 'openfood-docs-scroll' && data.id) {
+      const el = document.getElementById(String(data.id));
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (data.type === 'openfood-docs-print') {
+      window.print();
+    }
+  });
+</script>
+</body>
+</html>

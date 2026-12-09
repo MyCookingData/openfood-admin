@@ -18,6 +18,7 @@ import 'tabs/promo_codes_tab.dart';
 import 'tabs/carousel_tab.dart';
 import 'tabs/categories_tab.dart';
 import 'tabs/photo_library_tab.dart';
+import 'tabs/documentation_tab.dart';
 
 class MainDashboard extends StatefulWidget {
   const MainDashboard({super.key});
@@ -174,7 +175,7 @@ class _MainDashboardState extends State<MainDashboard> {
     );
   }
 
-  final List<Widget> _pages = const [
+  static const List<Widget> _staticPages = [
     LiveOrdersTab(),
     StatisticsTab(),
     RestaurantsListTab(),
@@ -191,6 +192,11 @@ class _MainDashboardState extends State<MainDashboard> {
     PhotoLibraryTab(),
   ];
 
+  List<Widget> get _pages => [
+        ..._staticPages,
+        DocumentationTab(isActive: _selectedIndex == 14),
+      ];
+
   static const List<_NavItem> _navItems = [
     _NavItem(Icons.receipt_long, 'Commandes Live'),
     _NavItem(Icons.bar_chart, 'Statistiques'),
@@ -206,6 +212,7 @@ class _MainDashboardState extends State<MainDashboard> {
     _NavItem(Icons.view_carousel, 'Bannières Accueil'),
     _NavItem(Icons.category, 'Catégories'),
     _NavItem(Icons.photo_library, 'Bibliothèque Photo'),
+    _NavItem(Icons.menu_book_outlined, 'Documentation'),
   ];
 
   String get _currentTabTitle => _navItems[_selectedIndex].label;

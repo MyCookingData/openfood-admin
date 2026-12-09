@@ -202,9 +202,57 @@
         openUrl: openUrl
       };
     })();
+
+    window.openfoodDocs = (function() {
+      var activeFrame = null;
+
+      function createIframe(url) {
+        var iframe = document.createElement('iframe');
+        iframe.src = String(url || 'docs/index.html');
+        iframe.style.width = '100%';
+        iframe.style.height = '100%';
+        iframe.style.border = 'none';
+        iframe.style.background = '#0a0f14';
+        iframe.setAttribute('loading', 'eager');
+        activeFrame = iframe;
+        return iframe;
+      }
+
+      function scrollTo(sectionId) {
+        try {
+          if (activeFrame && activeFrame.contentWindow) {
+            activeFrame.contentWindow.postMessage(
+              { type: 'openfood-docs-scroll', id: String(sectionId || '') },
+              '*'
+            );
+            return true;
+          }
+        } catch (e) {}
+        return false;
+      }
+
+      function printDocs() {
+        try {
+          if (activeFrame && activeFrame.contentWindow) {
+            activeFrame.contentWindow.postMessage(
+              { type: 'openfood-docs-print' },
+              '*'
+            );
+            return true;
+          }
+        } catch (e) {}
+        return false;
+      }
+
+      return {
+        createIframe: createIframe,
+        scrollTo: scrollTo,
+        printDocs: printDocs
+      };
+    })();
   </script>
 </head>
 <body>
-  <script src="flutter_bootstrap.js?v=20261209_inventory_menus_sync_v1" async></script>
+  <script src="flutter_bootstrap.js?v=20261209_admin_docs_v1" async></script>
 </body>
 </html>
