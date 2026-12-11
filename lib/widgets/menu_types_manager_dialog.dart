@@ -175,12 +175,19 @@ class _MenuTypesManagerDialogState extends State<MenuTypesManagerDialog> {
           newConfigs.add(cfg);
         }
 
+        final bool hasAnyMenu = newConfigs.any((c) => c.enabled);
+        final bool nextMenuOnly =
+            hasAnyMenu ? (result.productMenuOnly[p.id] ?? p.menuOnly) : false;
+
         final oldRaw = p.menuConfigs.map((e) => e.toJson().toString()).join('|');
         final newRaw = newConfigs.map((e) => e.toJson().toString()).join('|');
-        if (oldRaw != newRaw) {
+        if (oldRaw != newRaw || nextMenuOnly != p.menuOnly) {
           batch.update(
             FirebaseFirestore.instance.collection('products').doc(p.id),
-            {'menuConfigs': newConfigs.map((e) => e.toJson()).toList()},
+            {
+              'menuConfigs': newConfigs.map((e) => e.toJson()).toList(),
+              'menuOnly': nextMenuOnly,
+            },
           );
           batchCount++;
         }
@@ -200,6 +207,7 @@ class _MenuTypesManagerDialogState extends State<MenuTypesManagerDialog> {
           linkedInventoryItemId: p.linkedInventoryItemId,
           modifierGroups: p.modifierGroups,
           menuConfigs: newConfigs,
+          menuOnly: nextMenuOnly,
           sortOrder: p.sortOrder,
         ));
       }
@@ -283,9 +291,14 @@ class _MenuTypesManagerDialogState extends State<MenuTypesManagerDialog> {
       for (final p in _productsSnapshot) {
         if (p.menuConfigs.any((c) => c.menuTypeId == target.id)) {
           final filtered = p.menuConfigs.where((c) => c.menuTypeId != target.id).toList();
+          final bool nextMenuOnly =
+              filtered.any((c) => c.enabled) ? p.menuOnly : false;
           batch.update(
             FirebaseFirestore.instance.collection('products').doc(p.id),
-            {'menuConfigs': filtered.map((e) => e.toJson()).toList()},
+            {
+              'menuConfigs': filtered.map((e) => e.toJson()).toList(),
+              if (nextMenuOnly != p.menuOnly) 'menuOnly': nextMenuOnly,
+            },
           );
           count++;
           updatedProds.add(ProductModel(
@@ -303,6 +316,7 @@ class _MenuTypesManagerDialogState extends State<MenuTypesManagerDialog> {
             linkedInventoryItemId: p.linkedInventoryItemId,
             modifierGroups: p.modifierGroups,
             menuConfigs: filtered,
+            menuOnly: nextMenuOnly,
             sortOrder: p.sortOrder,
           ));
         } else {
@@ -545,10 +559,12 @@ class _MenuTypesManagerDialogState extends State<MenuTypesManagerDialog> {
 class _MenuEditorResult {
   final MenuTypeModel menuType;
   final Map<String, ProductMenuOptionConfig> productAssignments;
+  final Map<String, bool> productMenuOnly;
 
   const _MenuEditorResult({
     required this.menuType,
     required this.productAssignments,
+    required this.productMenuOnly,
   });
 }
 
@@ -575,6 +591,7 @@ class _MenuTypeEditorDialogState extends State<_MenuTypeEditorDialog> {
   late List<ProductModifierGroup> _contentGroups;
 
   final Map<String, bool> _productEnabled = {};
+  final Map<String, bool> _productMenuOnly = {};
   final Map<String, TextEditingController> _productCustomPriceCtrls = {};
   String _productSearch = '';
 
@@ -603,6 +620,7 @@ class _MenuTypeEditorDialogState extends State<_MenuTypeEditorDialog> {
         }
       }
       _productEnabled[p.id] = existingCfg?.enabled ?? false;
+      _productMenuOnly[p.id] = p.menuOnly;
       final cp = existingCfg?.customMenuPriceTTC;
       _productCustomPriceCtrls[p.id] = TextEditingController(
         text: (cp != null && cp > 0) ? cp.toStringAsFixed(2) : '',
@@ -665,6 +683,7 @@ class _MenuTypeEditorDialogState extends State<_MenuTypeEditorDialog> {
     }
 
     final Map<String, ProductMenuOptionConfig> assignments = {};
+    final Map<String, bool> menuOnlyMap = {};
     for (final p in widget.products) {
       final enabled = _productEnabled[p.id] ?? false;
       if (enabled) {
@@ -676,12 +695,14 @@ class _MenuTypeEditorDialogState extends State<_MenuTypeEditorDialog> {
           customMenuPriceTTC: (parsedCustom != null && parsedCustom > 0) ? parsedCustom : null,
         );
       }
+      menuOnlyMap[p.id] = _productMenuOnly[p.id] ?? p.menuOnly;
     }
 
     Navigator.of(context).pop(
       _MenuEditorResult(
         menuType: _buildPreviewModel(),
         productAssignments: assignments,
+        productMenuOnly: menuOnlyMap,
       ),
     );
   }
@@ -1089,9 +1110,34 @@ class _MenuTypeEditorDialogState extends State<_MenuTypeEditorDialog> {
                                                       ],
                                                     ),
                                                   ),
-                                                  if (enabled)
+                                                  if (enabled) ...[
+                                                    Tooltip(
+                                                      message:
+                                                          'Désactiver « Seul (à la carte) » : ce produit sera vendu uniquement en menu dans l’application.',
+                                                      child: FilterChip(
+                                                        label: const Text(
+                                                          'Menu seul',
+                                                          style: TextStyle(fontSize: 11),
+                                                        ),
+                                                        selected: _productMenuOnly[p.id] ?? false,
+                                                        selectedColor: Colors.deepPurpleAccent
+                                                            .withValues(alpha: 0.28),
+                                                        checkmarkColor: Colors.white,
+                                                        backgroundColor: Colors.white10,
+                                                        labelStyle: TextStyle(
+                                                          color: (_productMenuOnly[p.id] ?? false)
+                                                              ? Colors.white
+                                                              : Colors.white60,
+                                                          fontWeight: FontWeight.w600,
+                                                        ),
+                                                        onSelected: (v) => setState(
+                                                          () => _productMenuOnly[p.id] = v,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                    const SizedBox(width: 8),
                                                     SizedBox(
-                                                      width: 145,
+                                                      width: 135,
                                                       child: TextField(
                                                         controller: _productCustomPriceCtrls[p.id],
                                                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -1107,6 +1153,7 @@ class _MenuTypeEditorDialogState extends State<_MenuTypeEditorDialog> {
                                                         ),
                                                       ),
                                                     ),
+                                                  ],
                                                 ],
                                               ),
                                             );

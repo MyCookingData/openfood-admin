@@ -7,7 +7,7 @@ import '../../../widgets/glass_container.dart';
 class DocumentationTab extends StatelessWidget {
   final bool isActive;
 
-  static const String _docsRelativeUrl = 'docs/index.html?v=20261209_delivery_reassignment_v1';
+  static const String _docsRelativeUrl = 'docs/index.html?v=20261211_menu_only_v1';
 
   static const List<({String id, String label})> _chapters = [
     (id: 'sec-1', label: '1. Architecture'),

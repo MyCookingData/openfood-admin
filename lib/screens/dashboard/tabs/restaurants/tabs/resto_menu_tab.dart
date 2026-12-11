@@ -195,6 +195,7 @@ class _RestoMenuTabState extends State<RestoMenuTab> {
         linkedInventoryItemId: product.linkedInventoryItemId,
         modifierGroups: product.modifierGroups,
         menuConfigs: product.menuConfigs,
+        menuOnly: product.menuOnly,
         sortOrder: MenuOrderHelper.nextSortOrderForCategory(categoryProducts),
       );
       await docRef.set(duplicate.toJson());
@@ -497,6 +498,22 @@ class _RestoMenuTabState extends State<RestoMenuTab> {
           break;
         }
       }
+    }
+    if (product.menuOnly && menuBadges.isNotEmpty) {
+      menuBadges.add(
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+          decoration: BoxDecoration(
+            color: Colors.deepPurpleAccent.withValues(alpha: 0.2),
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: Colors.deepPurpleAccent.withValues(alpha: 0.6)),
+          ),
+          child: const Text(
+            'Menu uniquement (sans Seul)',
+            style: TextStyle(color: Color(0xFFD8B4FE), fontSize: 10.5, fontWeight: FontWeight.bold),
+          ),
+        ),
+      );
     }
 
     if (isMobile) {
@@ -948,6 +965,7 @@ class _ProductDialogState extends State<_ProductDialog> {
   List<ProductModifierGroup> _modifierGroups = [];
   final Map<String, bool> _menuEnabled = {};
   final Map<String, TextEditingController> _menuCustomPriceCtrls = {};
+  bool _menuOnly = false;
 
   @override
   void initState() {
@@ -961,6 +979,7 @@ class _ProductDialogState extends State<_ProductDialog> {
       _selectedCategoryName = widget.product!.category;
       _currentVat = widget.product!.vatRate;
       _modifierGroups = List.from(widget.product!.modifierGroups);
+      _menuOnly = widget.product!.menuOnly;
     }
     for (final mt in widget.restaurant.menuTypes) {
       ProductMenuOptionConfig? existing;
@@ -1046,6 +1065,7 @@ class _ProductDialogState extends State<_ProductDialog> {
         linkedInventoryItemId: widget.product?.linkedInventoryItemId,
         modifierGroups: _modifierGroups,
         menuConfigs: builtMenuConfigs,
+        menuOnly: builtMenuConfigs.isNotEmpty && _menuOnly,
         sortOrder: resolvedSortOrder,
       );
 
@@ -1239,6 +1259,7 @@ class _ProductDialogState extends State<_ProductDialog> {
     final menuTypes = widget.restaurant.menuTypes;
     final priceHT = double.tryParse(_priceCtrl.text.trim().replaceAll(',', '.')) ?? 0.0;
     final baseTTC = MenuTypeModel.round2(priceHT * (1 + _currentVat / 100));
+    final hasAnyMenuEnabled = _menuEnabled.values.any((v) => v);
 
     return Container(
       width: double.infinity,
@@ -1291,7 +1312,12 @@ class _ProductDialogState extends State<_ProductDialog> {
                         Checkbox(
                           value: enabled,
                           activeColor: AppTheme.emeraldGreen,
-                          onChanged: (val) => setState(() => _menuEnabled[mt.id] = val ?? false),
+                          onChanged: (val) => setState(() {
+                            _menuEnabled[mt.id] = val ?? false;
+                            if (!_menuEnabled.values.any((v) => v)) {
+                              _menuOnly = false;
+                            }
+                          }),
                         ),
                         Expanded(
                           child: Column(
@@ -1328,6 +1354,34 @@ class _ProductDialogState extends State<_ProductDialog> {
                 ),
               );
             }),
+          if (hasAnyMenuEnabled) ...[
+            const SizedBox(height: 10),
+            Container(
+              decoration: BoxDecoration(
+                color: Colors.deepPurpleAccent.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: _menuOnly
+                      ? Colors.deepPurpleAccent.withValues(alpha: 0.7)
+                      : Colors.white24,
+                ),
+              ),
+              child: SwitchListTile(
+                dense: true,
+                activeThumbColor: Colors.deepPurpleAccent,
+                value: _menuOnly,
+                onChanged: (val) => setState(() => _menuOnly = val),
+                title: const Text(
+                  'Vendu uniquement en menu (désactiver « Seul / à la carte »)',
+                  style: TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w600),
+                ),
+                subtitle: const Text(
+                  'Dans l’app client, ce produit apparaîtra directement en format menu sans l’option « Seul (à la carte) ».',
+                  style: TextStyle(color: Colors.white60, fontSize: 11),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
