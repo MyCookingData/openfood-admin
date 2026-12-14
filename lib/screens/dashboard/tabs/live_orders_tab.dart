@@ -27,6 +27,16 @@ class _LiveOrdersTabState extends State<LiveOrdersTab> {
   String _customerSearchQuery = '';
   String _orderIdSearchQuery = '';
   bool _isProcessingTransfers = false;
+  late final Stream<DocumentSnapshot<Map<String, dynamic>>> _cronStatusStream;
+
+  @override
+  void initState() {
+    super.initState();
+    _cronStatusStream = FirebaseFirestore.instance
+        .collection('settings')
+        .doc('cron_restaurant_transfers')
+        .snapshots();
+  }
 
   Future<void> _runRestaurantJ5Transfers() async {
     setState(() => _isProcessingTransfers = true);
@@ -55,6 +65,15 @@ class _LiveOrdersTabState extends State<LiveOrdersTab> {
       final notDue = (data['skippedNotDueCount'] as num?)?.toInt() ?? 0;
       final held = (data['skippedHoldCount'] as num?)?.toInt() ?? 0;
       final failed = (data['failedCount'] as num?)?.toInt() ?? 0;
+      final rawResults = data['results'] is List ? (data['results'] as List) : const [];
+      final issueEntries = rawResults
+          .whereType<Map>()
+          .where((r) {
+            final st = (r['status'] ?? '').toString();
+            return st == 'failed' || st == 'blocked_refund_or_dispute' || st == 'pending_account';
+          })
+          .toList();
+
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -69,6 +88,82 @@ class _LiveOrdersTabState extends State<LiveOrdersTab> {
           duration: const Duration(seconds: 5),
         ),
       );
+
+      if (failed > 0 && issueEntries.isNotEmpty) {
+        await showDialog<void>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            backgroundColor: AppTheme.lighterDarkBackground,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            title: const Row(
+              children: [
+                Icon(Icons.error_outline, color: Colors.orangeAccent),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Détails des virements J+5 en échec',
+                    style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ],
+            ),
+            content: SizedBox(
+              width: 520,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: issueEntries.map((entry) {
+                    final oid = (entry['orderId'] ?? '').toString();
+                    final shortId = oid.length > 8 ? oid.substring(0, 8).toUpperCase() : oid.toUpperCase();
+                    final st = (entry['status'] ?? '').toString();
+                    final err = (entry['error'] ?? '').toString().trim();
+                    final label = st == 'pending_account'
+                        ? 'Compte Stripe Connect restaurant manquant'
+                        : st == 'blocked_refund_or_dispute'
+                            ? 'Commande remboursée ou contestée sur Stripe'
+                            : (err.isNotEmpty ? err : 'Échec virement Stripe');
+                    return Container(
+                      width: double.infinity,
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: Colors.black26,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: Colors.orangeAccent.withValues(alpha: 0.35)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '#$shortId ($st)',
+                            style: const TextStyle(
+                              color: Colors.orangeAccent,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          SelectableText(
+                            label,
+                            style: const TextStyle(color: Colors.white70, fontSize: 12.5, height: 1.35),
+                          ),
+                        ],
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('Fermer', style: TextStyle(color: AppTheme.emeraldGreen)),
+              ),
+            ],
+          ),
+        );
+      }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -128,6 +223,55 @@ class _LiveOrdersTabState extends State<LiveOrdersTab> {
                           backgroundColor: AppTheme.emeraldGreen,
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                         ),
+                      ),
+                      StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                        stream: _cronStatusStream,
+                        builder: (context, cronSnap) {
+                          final cronData = cronSnap.data?.data();
+                          final rawLastRun = cronData?['lastRunAt'];
+                          final DateTime? lastRunDt = rawLastRun is Timestamp
+                              ? rawLastRun.toDate()
+                              : (rawLastRun is String ? DateTime.tryParse(rawLastRun)?.toLocal() : null);
+                          final triggeredBy = (cronData?['triggeredBy'] ?? '').toString().trim();
+                          final lastError = (cronData?['lastError'] ?? '').toString().trim();
+                          final label = lastRunDt != null
+                              ? 'Dernier passage J+5 : ${DateFormat('dd/MM HH:mm').format(lastRunDt)}'
+                                  '${triggeredBy.isNotEmpty ? ' ($triggeredBy)' : ''}'
+                              : 'Aucun passage Cron enregistré';
+                          final hasErr = lastError.isNotEmpty;
+                          return Tooltip(
+                            message: hasErr ? 'Dernière erreur : $lastError' : label,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: (hasErr ? Colors.orangeAccent : AppTheme.emeraldGreen).withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: (hasErr ? Colors.orangeAccent : AppTheme.emeraldGreen).withValues(alpha: 0.45),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    hasErr ? Icons.warning_amber_rounded : Icons.schedule_rounded,
+                                    color: hasErr ? Colors.orangeAccent : AppTheme.emeraldGreen,
+                                    size: 15,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    label,
+                                    style: TextStyle(
+                                      color: hasErr ? Colors.orangeAccent : Colors.white70,
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
                       ),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
