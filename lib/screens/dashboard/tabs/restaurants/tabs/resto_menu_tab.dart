@@ -15,9 +15,12 @@ class RestoMenuTab extends StatefulWidget {
   State<RestoMenuTab> createState() => _RestoMenuTabState();
 }
 
+enum _MenuQuickFilter { all, featured, outOfStock }
+
 class _RestoMenuTabState extends State<RestoMenuTab> {
   late Stream<QuerySnapshot> _categoriesStream;
   late Stream<QuerySnapshot> _productsStream;
+  _MenuQuickFilter _quickFilter = _MenuQuickFilter.all;
 
   @override
   void initState() {
@@ -190,7 +193,10 @@ class _RestoMenuTabState extends State<RestoMenuTab> {
         image: product.image,
         priceHT: product.priceHT,
         vatRate: product.vatRate,
-        badgeText: '',
+        badgeText: product.badgeText,
+        badgeColorHex: product.badgeColorHex,
+        badgeTextColorHex: product.badgeTextColorHex,
+        isFeatured: false,
         isAvailable: product.isAvailable,
         linkedInventoryItemId: product.linkedInventoryItemId,
         modifierGroups: product.modifierGroups,
@@ -262,9 +268,25 @@ class _RestoMenuTabState extends State<RestoMenuTab> {
                   return ProductModel.fromJson(data);
                 }).toList();
 
+                final featuredCount = products.where((p) => p.isFeatured).length;
+                final outOfStockCount = products.where((p) => !p.isAvailable).length;
+
+                final filteredProducts = products.where((p) {
+                  return switch (_quickFilter) {
+                    _MenuQuickFilter.featured => p.isFeatured,
+                    _MenuQuickFilter.outOfStock => !p.isAvailable,
+                    _MenuQuickFilter.all => true,
+                  };
+                }).toList();
+
                 final grouped = <String, List<ProductModel>>{};
-                for (var p in products) {
+                for (var p in filteredProducts) {
                   grouped.putIfAbsent(p.category, () => []).add(p);
+                }
+
+                final allGrouped = <String, List<ProductModel>>{};
+                for (var p in products) {
+                  allGrouped.putIfAbsent(p.category, () => []).add(p);
                 }
 
                 final sortedCategories = MenuOrderHelper.sortCategories(
@@ -275,6 +297,10 @@ class _RestoMenuTabState extends State<RestoMenuTab> {
                 final sortedGrouped = <String, List<ProductModel>>{
                   for (final cat in sortedCategories)
                     cat: MenuOrderHelper.sortProductModels(grouped[cat]!),
+                };
+                final allSortedGrouped = <String, List<ProductModel>>{
+                  for (final entry in allGrouped.entries)
+                    entry.key: MenuOrderHelper.sortProductModels(entry.value),
                 };
 
                 return Padding(
@@ -311,7 +337,7 @@ class _RestoMenuTabState extends State<RestoMenuTab> {
                                     padding: EdgeInsets.symmetric(horizontal: isMobile ? 10 : 16, vertical: 12),
                                   ),
                                 ),
-                                if (sortedCategories.length > 1)
+                                if (sortedCategories.length > 1 && _quickFilter == _MenuQuickFilter.all)
                                   OutlinedButton.icon(
                                     onPressed: () => _showReorderCategoriesDialog(context, sortedCategories),
                                     icon: const Icon(Icons.swap_vert, size: 18),
@@ -323,7 +349,7 @@ class _RestoMenuTabState extends State<RestoMenuTab> {
                                     ),
                                   ),
                                 ElevatedButton.icon(
-                                  onPressed: () => _showAddProductDialog(context, sortedGrouped),
+                                  onPressed: () => _showAddProductDialog(context, allSortedGrouped),
                                   icon: const Icon(Icons.add, size: 18),
                                   label: Text(isMobile ? 'Ajouter' : 'Ajouter Plat'),
                                   style: ElevatedButton.styleFrom(
@@ -337,7 +363,20 @@ class _RestoMenuTabState extends State<RestoMenuTab> {
                           ],
                         ),
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        width: double.infinity,
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            _buildFilterChip(_MenuQuickFilter.all, 'Tous (${products.length})'),
+                            _buildFilterChip(_MenuQuickFilter.featured, 'Mis en avant ($featuredCount)', activeColor: Colors.amberAccent),
+                            _buildFilterChip(_MenuQuickFilter.outOfStock, 'Rupture ($outOfStockCount)', activeColor: Colors.redAccent),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
                       Expanded(
                         child: Builder(
                           builder: (context) {
@@ -351,6 +390,20 @@ class _RestoMenuTabState extends State<RestoMenuTab> {
                               return const GlassContainer(
                                 padding: EdgeInsets.all(24),
                                 child: Center(child: Text("Aucun plat configuré pour ce restaurant.", style: TextStyle(color: Colors.white54))),
+                              );
+                            }
+                            if (filteredProducts.isEmpty) {
+                              return GlassContainer(
+                                padding: const EdgeInsets.all(24),
+                                child: Center(
+                                  child: Text(
+                                    _quickFilter == _MenuQuickFilter.featured
+                                        ? "Aucun plat mis en avant. Cliquez sur l'étoile d'un plat pour l'ajouter à « À la une »."
+                                        : "Aucun plat en rupture de stock.",
+                                    style: const TextStyle(color: Colors.white54),
+                                    textAlign: TextAlign.center,
+                                  ),
+                                ),
                               );
                             }
 
@@ -438,7 +491,7 @@ class _RestoMenuTabState extends State<RestoMenuTab> {
                                               product,
                                               pIndex,
                                               catProducts,
-                                              sortedGrouped,
+                                              allSortedGrouped,
                                               isMobile,
                                             ),
                                           ),
@@ -463,6 +516,89 @@ class _RestoMenuTabState extends State<RestoMenuTab> {
     );
   }
 
+  Widget _buildFilterChip(_MenuQuickFilter value, String label, {Color activeColor = AppTheme.emeraldGreen}) {
+    final selected = _quickFilter == value;
+    return ChoiceChip(
+      label: Text(label),
+      selected: selected,
+      selectedColor: activeColor.withValues(alpha: 0.22),
+      backgroundColor: Colors.white10,
+      labelStyle: TextStyle(
+        color: selected ? activeColor : Colors.white70,
+        fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+        fontSize: 12.5,
+      ),
+      side: BorderSide(color: selected ? activeColor : Colors.white24),
+      onSelected: (_) => setState(() => _quickFilter = value),
+    );
+  }
+
+  Widget _buildManualBadgePill(ProductModel product) {
+    final bgColor = Color(ProductBadgeHelper.parseHexColorInt(
+      product.badgeColorHex,
+      fallback: 0xFF10B981,
+    ));
+    final fgColor = product.badgeTextColorHex.trim().isNotEmpty
+        ? Color(ProductBadgeHelper.parseHexColorInt(product.badgeTextColorHex, fallback: 0xFFFFFFFF))
+        : (ProductBadgeHelper.useDarkTextForHex(product.badgeColorHex.isNotEmpty ? product.badgeColorHex : '#10B981')
+            ? const Color(0xFF111827)
+            : Colors.white);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        product.badgeText.trim(),
+        style: TextStyle(color: fgColor, fontSize: 10.5, fontWeight: FontWeight.w800),
+      ),
+    );
+  }
+
+  Future<void> _toggleFeatured(ProductModel product) async {
+    try {
+      await FirebaseFirestore.instance
+          .collection('products')
+          .doc(product.id)
+          .update({'isFeatured': !product.isFeatured});
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erreur mise en avant : $e'), backgroundColor: Colors.redAccent),
+        );
+      }
+    }
+  }
+
+  Future<void> _toggleProductAvailability(ProductModel product, bool val) async {
+    try {
+      final res = await InventorySyncService.setProductAvailability(
+        restaurantId: widget.restaurant.id,
+        restaurantName: widget.restaurant.name,
+        product: product,
+        isAvailable: val,
+      );
+      if (mounted && (res.menuOptionsUpdated > 0 || res.productOptionsUpdated > 0)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '${product.name} : ${val ? "En stock" : "Rupture"} • ${res.menuOptionsUpdated} option(s) menu, ${res.productOptionsUpdated} option(s) plat synchronisées',
+            ),
+            backgroundColor: val ? AppTheme.emeraldGreen : Colors.orangeAccent,
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erreur disponibilité : $e'), backgroundColor: Colors.redAccent),
+        );
+      }
+    }
+  }
+
   Widget _buildProductCard(
     BuildContext context,
     ProductModel product,
@@ -475,6 +611,32 @@ class _RestoMenuTabState extends State<RestoMenuTab> {
     final canMoveDown = productIndex < categoryProducts.length - 1;
     final baseTTC = MenuTypeModel.round2(product.priceHT * (1 + product.vatRate / 100));
     final List<Widget> menuBadges = [];
+    if (product.isFeatured) {
+      menuBadges.add(
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+          decoration: BoxDecoration(
+            color: Colors.amberAccent.withValues(alpha: 0.2),
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: Colors.amberAccent.withValues(alpha: 0.65)),
+          ),
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.star_rounded, color: Colors.amberAccent, size: 12),
+              SizedBox(width: 3),
+              Text(
+                'À la une',
+                style: TextStyle(color: Colors.amberAccent, fontSize: 10.5, fontWeight: FontWeight.bold),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    if (product.hasManualBadge) {
+      menuBadges.add(_buildManualBadgePill(product));
+    }
     for (final cfg in product.menuConfigs) {
       if (!cfg.enabled) continue;
       for (final mt in widget.restaurant.menuTypes) {
@@ -585,9 +747,7 @@ class _RestoMenuTabState extends State<RestoMenuTab> {
                   Switch(
                     value: product.isAvailable,
                     activeThumbColor: AppTheme.emeraldGreen,
-                    onChanged: (val) async {
-                      await FirebaseFirestore.instance.collection('products').doc(product.id).update({'isAvailable': val});
-                    },
+                    onChanged: (val) => _toggleProductAvailability(product, val),
                   ),
                   if (!product.isAvailable)
                     const Text('RUPTURE', style: TextStyle(color: Colors.redAccent, fontSize: 11, fontWeight: FontWeight.bold)),
@@ -596,6 +756,15 @@ class _RestoMenuTabState extends State<RestoMenuTab> {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  IconButton(
+                    icon: Icon(
+                      product.isFeatured ? Icons.star_rounded : Icons.star_border_rounded,
+                      color: product.isFeatured ? Colors.amberAccent : Colors.white54,
+                      size: 22,
+                    ),
+                    tooltip: product.isFeatured ? 'Retirer de À la une' : 'Mettre en avant (À la une)',
+                    onPressed: () => _toggleFeatured(product),
+                  ),
                   if (categoryProducts.length > 1) ...[
                     IconButton(
                       icon: const Icon(Icons.arrow_upward, size: 18),
@@ -670,9 +839,7 @@ class _RestoMenuTabState extends State<RestoMenuTab> {
                   Switch(
                     value: product.isAvailable,
                     activeThumbColor: AppTheme.emeraldGreen,
-                    onChanged: (val) async {
-                      await FirebaseFirestore.instance.collection('products').doc(product.id).update({'isAvailable': val});
-                    },
+                    onChanged: (val) => _toggleProductAvailability(product, val),
                   ),
                   if (!product.isAvailable)
                     const Text('RUPTURE', style: TextStyle(color: Colors.redAccent, fontSize: 12, fontWeight: FontWeight.bold)),
@@ -704,6 +871,15 @@ class _RestoMenuTabState extends State<RestoMenuTab> {
               ],
             ),
             const SizedBox(width: 12),
+            IconButton(
+              icon: Icon(
+                product.isFeatured ? Icons.star_rounded : Icons.star_border_rounded,
+                color: product.isFeatured ? Colors.amberAccent : Colors.white54,
+                size: 22,
+              ),
+              tooltip: product.isFeatured ? 'Retirer de À la une' : 'Mettre en avant (À la une)',
+              onPressed: () => _toggleFeatured(product),
+            ),
             if (categoryProducts.length > 1) ...[
               IconButton(
                 icon: const Icon(Icons.arrow_upward, size: 18),
@@ -948,10 +1124,13 @@ class _ProductDialogState extends State<_ProductDialog> {
   final _priceCtrl = TextEditingController();
   final _descCtrl = TextEditingController();
   final _imgCtrl = TextEditingController();
-  
+  final _badgeTextCtrl = TextEditingController();
+
   String? _selectedCategoryName;
   double _currentVat = 2.1;
   bool _isLoading = false;
+  String _badgeColorHex = '#10B981';
+  bool _isFeatured = false;
 
   List<ProductModifierGroup> _modifierGroups = [];
   final Map<String, bool> _menuEnabled = {};
@@ -966,6 +1145,11 @@ class _ProductDialogState extends State<_ProductDialog> {
       _priceCtrl.text = widget.product!.priceHT.toString();
       _descCtrl.text = widget.product!.description;
       _imgCtrl.text = widget.product!.image;
+      _badgeTextCtrl.text = widget.product!.badgeText;
+      _badgeColorHex = widget.product!.badgeColorHex.trim().isNotEmpty
+          ? ProductBadgeHelper.normalizeColorHex(widget.product!.badgeColorHex)
+          : '#10B981';
+      _isFeatured = widget.product!.isFeatured;
       _selectedCategoryName = widget.product!.category;
       _currentVat = widget.product!.vatRate;
       _modifierGroups = List.from(widget.product!.modifierGroups);
@@ -990,6 +1174,9 @@ class _ProductDialogState extends State<_ProductDialog> {
     _priceCtrl.addListener(() {
       if (mounted) setState(() {});
     });
+    _badgeTextCtrl.addListener(() {
+      if (mounted) setState(() {});
+    });
   }
 
   @override
@@ -998,6 +1185,7 @@ class _ProductDialogState extends State<_ProductDialog> {
     _priceCtrl.dispose();
     _descCtrl.dispose();
     _imgCtrl.dispose();
+    _badgeTextCtrl.dispose();
     for (final c in _menuCustomPriceCtrls.values) {
       c.dispose();
     }
@@ -1039,6 +1227,16 @@ class _ProductDialogState extends State<_ProductDialog> {
         }
       }
 
+      final trimmedBadge = _badgeTextCtrl.text.trim();
+      final resolvedBadgeColor = trimmedBadge.isNotEmpty
+          ? ProductBadgeHelper.normalizeColorHex(_badgeColorHex)
+          : '';
+      final resolvedBadgeTextColor = trimmedBadge.isNotEmpty
+          ? (ProductBadgeHelper.useDarkTextForHex(resolvedBadgeColor)
+              ? '#111827'
+              : '#FFFFFF')
+          : '';
+
       final newProduct = ProductModel(
         id: docRef.id,
         restaurantId: widget.restaurant.id,
@@ -1049,7 +1247,11 @@ class _ProductDialogState extends State<_ProductDialog> {
         image: _imgCtrl.text.trim(),
         priceHT: double.tryParse(_priceCtrl.text.replaceAll(',', '.')) ?? 0.0,
         vatRate: _currentVat,
-        badgeText: '',
+        badgeText: trimmedBadge,
+        badgeColorHex: resolvedBadgeColor,
+        badgeTextColorHex: resolvedBadgeTextColor,
+        isFeatured: _isFeatured,
+        featuredOrder: _isFeatured ? widget.product?.featuredOrder : null,
         isAvailable: widget.product?.isAvailable ?? true,
         linkedInventoryItemId: widget.product?.linkedInventoryItemId,
         modifierGroups: _modifierGroups,
@@ -1059,7 +1261,7 @@ class _ProductDialogState extends State<_ProductDialog> {
       );
 
       await docRef.set(newProduct.toJson());
-      if (_modifierGroups.isNotEmpty) {
+      if (_modifierGroups.isNotEmpty || builtMenuConfigs.isNotEmpty) {
         await InventorySyncService.syncRestaurantOptionsToInventory(
           restaurantId: widget.restaurant.id,
           restaurantName: widget.restaurant.name,
@@ -1229,8 +1431,148 @@ class _ProductDialogState extends State<_ProductDialog> {
           ],
         ),
         const SizedBox(height: 18),
+        _buildBadgeAndFeaturedSection(),
+        const SizedBox(height: 18),
         _buildMenuFormulasSection(),
       ],
+    );
+  }
+
+  Widget _buildBadgeAndFeaturedSection() {
+    final previewText = _badgeTextCtrl.text.trim();
+    final bgColor = Color(ProductBadgeHelper.parseHexColorInt(_badgeColorHex));
+    final fgColor = ProductBadgeHelper.useDarkTextForHex(_badgeColorHex)
+        ? const Color(0xFF111827)
+        : Colors.white;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.04),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.white24),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.label_outline, color: AppTheme.emeraldGreen, size: 17),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Badge manuel & Mise en avant',
+                  style: TextStyle(color: AppTheme.emeraldGreen, fontWeight: FontWeight.bold, fontSize: 13.5),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _badgeTextCtrl,
+            maxLength: 24,
+            style: const TextStyle(color: Colors.white, fontSize: 13),
+            decoration: InputDecoration(
+              isDense: true,
+              labelText: 'Texte du badge (vide = aucun badge)',
+              hintText: 'Ex : Nouveau, Épicé, Fait maison...',
+              hintStyle: const TextStyle(color: Colors.white30),
+              labelStyle: const TextStyle(color: Colors.white60, fontSize: 12),
+              counterStyle: const TextStyle(color: Colors.white38, fontSize: 10.5),
+              enabledBorder: const OutlineInputBorder(borderSide: BorderSide(color: Colors.white24)),
+              focusedBorder: const OutlineInputBorder(borderSide: BorderSide(color: AppTheme.emeraldGreen)),
+              suffixIcon: previewText.isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(Icons.clear, color: Colors.white54, size: 18),
+                      tooltip: 'Retirer le badge',
+                      onPressed: () => setState(() => _badgeTextCtrl.clear()),
+                    )
+                  : null,
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Text('Couleur du badge', style: TextStyle(color: Colors.white70, fontSize: 12)),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: ProductBadgeHelper.presetColors.map((hex) {
+              final selected =
+                  ProductBadgeHelper.normalizeColorHex(_badgeColorHex) == hex;
+              final swatchColor = Color(ProductBadgeHelper.parseHexColorInt(hex));
+              return InkWell(
+                onTap: () => setState(() => _badgeColorHex = hex),
+                borderRadius: BorderRadius.circular(999),
+                child: Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: swatchColor,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: selected ? Colors.white : Colors.white24,
+                      width: selected ? 2.5 : 1,
+                    ),
+                  ),
+                  child: selected
+                      ? Icon(
+                          Icons.check,
+                          size: 16,
+                          color: ProductBadgeHelper.useDarkTextForHex(hex)
+                              ? Colors.black87
+                              : Colors.white,
+                        )
+                      : null,
+                ),
+              );
+            }).toList(),
+          ),
+          if (previewText.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                const Text('Aperçu : ', style: TextStyle(color: Colors.white54, fontSize: 12)),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3.5),
+                  decoration: BoxDecoration(
+                    color: bgColor,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    previewText,
+                    style: TextStyle(color: fgColor, fontSize: 11.5, fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ],
+            ),
+          ],
+          const Divider(color: Colors.white12, height: 18),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            activeThumbColor: Colors.amberAccent,
+            value: _isFeatured,
+            onChanged: (val) => setState(() => _isFeatured = val),
+            title: const Row(
+              children: [
+                Icon(Icons.star_rounded, color: Colors.amberAccent, size: 18),
+                SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    'Mettre en avant (« À la une »)',
+                    style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+            subtitle: const Text(
+              'Affiche cet article dans la section manuelle « À la une » de l’accueil et du restaurant.',
+              style: TextStyle(color: Colors.white54, fontSize: 11),
+            ),
+          ),
+        ],
+      ),
     );
   }
 

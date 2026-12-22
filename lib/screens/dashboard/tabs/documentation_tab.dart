@@ -7,15 +7,17 @@ import '../../../widgets/glass_container.dart';
 class DocumentationTab extends StatelessWidget {
   final bool isActive;
 
-  static const String _docsRelativeUrl = 'docs/index.html?v=20261211_menu_only_v1';
+  static const String _docsRelativeUrl = 'docs/index.html?v=20261222_full_v2';
 
   static const List<({String id, String label})> _chapters = [
     (id: 'sec-1', label: '1. Architecture'),
-    (id: 'sec-2', label: '2. Données'),
-    (id: 'sec-3', label: '3. Parcours'),
-    (id: 'sec-4', label: '4. Flux & Moteurs'),
-    (id: 'sec-5', label: '5. API Backend'),
-    (id: 'sec-6', label: '6. CI/CD & Runbook'),
+    (id: 'sec-2', label: '2. Données & RBAC'),
+    (id: 'sec-3', label: '3. Surfaces (19 Onglets)'),
+    (id: 'sec-4', label: '4. Paiement & Paliers'),
+    (id: 'sec-5', label: '5. Catalogue & Stock'),
+    (id: 'sec-6', label: '6. Parrainage, Brevo & CGU'),
+    (id: 'sec-7', label: '7. Notifications & API'),
+    (id: 'sec-8', label: '8. CI/CD, Crons & Runbook'),
   ];
 
   const DocumentationTab({super.key, required this.isActive});
@@ -99,7 +101,7 @@ class DocumentationTab extends StatelessWidget {
                               ),
                               const SizedBox(height: 2),
                               const Text(
-                                'Architecture, schémas Mermaid zoomables, modèles Firestore, API OVH & CI/CD',
+                                'Architecture, 9 schémas Mermaid zoomables, 19 onglets, Stripe J+5, Brevo, Parrainage, API OVH & Runbook',
                                 style: TextStyle(color: Colors.white60, fontSize: 12),
                               ),
                             ],

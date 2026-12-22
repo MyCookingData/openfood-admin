@@ -16,10 +16,12 @@ import 'tabs/tax_assistant_tab.dart';
 import 'tabs/users_management_tab.dart';
 import 'tabs/inventory_tab.dart';
 import 'tabs/promo_codes_tab.dart';
+import 'tabs/referral_tab.dart';
 import 'tabs/carousel_tab.dart';
 import 'tabs/categories_tab.dart';
 import 'tabs/photo_library_tab.dart';
 import 'tabs/brevo_tab.dart';
+import 'tabs/legal_documents_tab.dart';
 import 'tabs/documentation_tab.dart';
 
 class MainDashboard extends StatefulWidget {
@@ -190,10 +192,12 @@ class _MainDashboardState extends State<MainDashboard> {
     TaxAssistantTab(),
     UsersManagementTab(),
     PromoCodesTab(),
+    ReferralTab(),
     CarouselTab(),
     CategoriesTab(),
     PhotoLibraryTab(),
     BrevoTab(),
+    LegalDocumentsTab(),
   ];
 
   List<Widget> get _pages => [
@@ -214,10 +218,12 @@ class _MainDashboardState extends State<MainDashboard> {
     _NavItem(Icons.account_balance_outlined, 'Taxes & Fiscalité'),
     _NavItem(Icons.people, 'Utilisateurs'),
     _NavItem(Icons.local_offer, 'Codes Promo'),
+    _NavItem(Icons.card_giftcard_rounded, 'Parrainage'),
     _NavItem(Icons.view_carousel, 'Bannières Accueil'),
     _NavItem(Icons.category, 'Catégories'),
     _NavItem(Icons.photo_library, 'Bibliothèque Photo'),
     _NavItem(Icons.mark_email_read_outlined, 'Brevo (Emails & CRM)'),
+    _NavItem(Icons.gavel_rounded, 'CGU & Mentions'),
     _NavItem(Icons.menu_book_outlined, 'Documentation'),
   ];
 

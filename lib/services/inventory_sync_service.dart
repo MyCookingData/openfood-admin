@@ -18,14 +18,18 @@ class InventoryToggleResult {
 
 class InventorySyncSummary {
   final int createdItems;
+  final int mergedDuplicates;
   final int linkedMenuOptions;
   final int linkedProductOptions;
+  final int linkedDirectProducts;
   final List<MenuTypeModel> updatedMenuTypes;
 
   const InventorySyncSummary({
     this.createdItems = 0,
+    this.mergedDuplicates = 0,
     this.linkedMenuOptions = 0,
     this.linkedProductOptions = 0,
+    this.linkedDirectProducts = 0,
     this.updatedMenuTypes = const [],
   });
 }
@@ -68,9 +72,24 @@ class InventorySyncService {
     }
   }
 
+  static Future<void> _commitChunkedDeletes(
+    List<DocumentReference<Map<String, dynamic>>> refs,
+  ) async {
+    const int chunkSize = 400;
+    for (int i = 0; i < refs.length; i += chunkSize) {
+      final batch = _db.batch();
+      final end = (i + chunkSize < refs.length) ? i + chunkSize : refs.length;
+      for (int j = i; j < end; j++) {
+        batch.delete(refs[j]);
+      }
+      await batch.commit();
+    }
+  }
+
   /// Met à jour un article d'inventaire et propage sa disponibilité à :
   /// 1) `restaurants/{restaurantId}.menuTypes[].contentGroups[].options`
-  /// 2) `products[].modifierGroups[].options` et `products[].isAvailable` (si lié)
+  /// 2) `products[].modifierGroups[].options`
+  /// 3) `products[].isAvailable` (lien direct par ID ou nom normalisé)
   static Future<InventoryToggleResult> setItemAvailability({
     required String restaurantId,
     String? restaurantName,
@@ -117,6 +136,7 @@ class InventorySyncService {
 
     final keys = restaurantKeys(restaurantId, resolvedRestoName);
     if (keys.isNotEmpty) {
+      final normTarget = InventorySyncHelper.normalizeName(itemName);
       final prodSnap = await _db
           .collection('products')
           .where('restaurantId', whereIn: keys)
@@ -139,20 +159,30 @@ class InventorySyncService {
           isAvailable: isAvailable,
         );
 
-        final directProductMatch =
-            product.linkedInventoryItemId == itemId &&
-                product.isAvailable != isAvailable;
+        final directProductMatch = InventorySyncHelper.matchesProduct(
+          product,
+          inventoryItemId: itemId,
+          normalizedItemName: normTarget,
+        );
+        final needsDirectUpdate = directProductMatch &&
+            (product.isAvailable != isAvailable ||
+                product.linkedInventoryItemId != itemId);
 
-        if (groupRes.changed || directProductMatch) {
+        if (groupRes.changed || needsDirectUpdate) {
           final Map<String, dynamic> updateData = {};
           if (groupRes.changed) {
             updateData['modifierGroups'] =
                 groupRes.groups.map((e) => e.toJson()).toList();
             productOptionsUpdated += groupRes.updatedCount;
           }
-          if (directProductMatch) {
-            updateData['isAvailable'] = isAvailable;
-            productsUpdated++;
+          if (needsDirectUpdate) {
+            if (product.isAvailable != isAvailable) {
+              updateData['isAvailable'] = isAvailable;
+              productsUpdated++;
+            }
+            if (product.linkedInventoryItemId != itemId) {
+              updateData['linkedInventoryItemId'] = itemId;
+            }
           }
           pendingWrites.add((ref: pDoc.reference, data: updateData));
         }
@@ -170,9 +200,70 @@ class InventorySyncService {
     );
   }
 
-  /// Synchronise toutes les options (types de menus + options de plats) d'un restaurant
-  /// avec `inventory_items` : crée les articles manquants, lie les options orphelines,
-  /// et applique l'état réel de stock de `inventory_items` sans jamais écraser une rupture.
+  /// Met à jour la disponibilité d'un plat de la carte et propage automatiquement
+  /// la rupture / remise en stock aux articles d'inventaire et options de menus associés.
+  static Future<InventoryToggleResult> setProductAvailability({
+    required String restaurantId,
+    String? restaurantName,
+    required ProductModel product,
+    required bool isAvailable,
+  }) async {
+    await _db.collection('products').doc(product.id).update({
+      'isAvailable': isAvailable,
+    });
+
+    final keys = restaurantKeys(restaurantId, restaurantName);
+    if (keys.isEmpty) {
+      return const InventoryToggleResult(productsUpdated: 1);
+    }
+
+    final invSnap = await _db
+        .collection('inventory_items')
+        .where('restaurantId', whereIn: keys)
+        .get();
+
+    final normProd = InventorySyncHelper.normalizeName(product.name);
+    QueryDocumentSnapshot<Map<String, dynamic>>? matched;
+
+    for (final doc in invSnap.docs) {
+      if (product.linkedInventoryItemId != null &&
+          product.linkedInventoryItemId!.isNotEmpty &&
+          doc.id == product.linkedInventoryItemId) {
+        matched = doc;
+        break;
+      }
+      final invName = (doc.data()['name'] ?? '').toString();
+      if (normProd.isNotEmpty &&
+          InventorySyncHelper.normalizeName(invName) == normProd) {
+        matched = doc;
+        break;
+      }
+    }
+
+    if (matched == null) {
+      return const InventoryToggleResult(productsUpdated: 1);
+    }
+
+    final itemName = (matched.data()['name'] ?? product.name).toString();
+    final res = await setItemAvailability(
+      restaurantId: restaurantId,
+      restaurantName: restaurantName,
+      itemId: matched.id,
+      itemName: itemName,
+      isAvailable: isAvailable,
+    );
+    return InventoryToggleResult(
+      menuOptionsUpdated: res.menuOptionsUpdated,
+      productOptionsUpdated: res.productOptionsUpdated,
+      productsUpdated: res.productsUpdated + 1,
+    );
+  }
+
+  /// Synchronise toutes les options (types de menus + options de plats) et produits directs
+  /// d'un restaurant avec `inventory_items` :
+  /// - Déduplique les `inventory_items` de même nom normalisé (priorité à la rupture)
+  /// - Crée les articles manquants
+  /// - Lie et auto-répare les options et produits orphelins
   static Future<InventorySyncSummary> syncRestaurantOptionsToInventory({
     required String restaurantId,
     String? restaurantName,
@@ -203,14 +294,46 @@ class InventorySyncService {
 
     final Map<String, InventoryItemModel> byId = {};
     final Map<String, InventoryItemModel> byNormName = {};
+    final Map<String, String> duplicateRedirect = {};
+    final List<DocumentReference<Map<String, dynamic>>> duplicateDeletes = [];
+    final pendingInvUpdates = <({
+      DocumentReference<Map<String, dynamic>> ref,
+      Map<String, dynamic> data,
+    })>[];
+    int mergedDuplicates = 0;
 
     for (final doc in invSnap.docs) {
       final data = Map<String, dynamic>.from(doc.data());
       data['id'] = doc.id;
       final item = InventoryItemModel.fromJson(data);
-      byId[doc.id] = item;
       final norm = InventorySyncHelper.normalizeName(item.name);
-      if (norm.isNotEmpty && !byNormName.containsKey(norm)) {
+
+      if (norm.isNotEmpty && byNormName.containsKey(norm)) {
+        final keeper = byNormName[norm]!;
+        // Si l'un des deux doublons est en rupture, conserver la rupture
+        if (keeper.isAvailable && !item.isAvailable) {
+          final updatedKeeper = InventoryItemModel(
+            id: keeper.id,
+            restaurantId: keeper.restaurantId,
+            name: keeper.name,
+            isAvailable: false,
+            stockCount: keeper.stockCount,
+          );
+          byId[keeper.id] = updatedKeeper;
+          byNormName[norm] = updatedKeeper;
+          pendingInvUpdates.add((
+            ref: _db.collection('inventory_items').doc(keeper.id),
+            data: {'isAvailable': false},
+          ));
+        }
+        duplicateRedirect[doc.id] = keeper.id;
+        duplicateDeletes.add(doc.reference);
+        mergedDuplicates++;
+        continue;
+      }
+
+      byId[doc.id] = item;
+      if (norm.isNotEmpty) {
         byNormName[norm] = item;
       }
     }
@@ -218,6 +341,7 @@ class InventorySyncService {
     int createdItems = 0;
     int linkedMenuOptions = 0;
     int linkedProductOptions = 0;
+    int linkedDirectProducts = 0;
 
     final pendingNewItems = <({
       DocumentReference<Map<String, dynamic>> ref,
@@ -231,12 +355,16 @@ class InventorySyncService {
       final cleanName = opt.name.trim();
       if (cleanName.isEmpty) return opt;
       final normName = InventorySyncHelper.normalizeName(cleanName);
-      final currentLinked = opt.linkedInventoryItemId?.trim() ?? '';
+      var currentLinked = opt.linkedInventoryItemId?.trim() ?? '';
+      if (duplicateRedirect.containsKey(currentLinked)) {
+        currentLinked = duplicateRedirect[currentLinked]!;
+      }
 
       if (currentLinked.isNotEmpty && byId.containsKey(currentLinked)) {
         final existing = byId[currentLinked]!;
         if (InventorySyncHelper.normalizeName(existing.name) == normName) {
-          if (opt.isAvailable != existing.isAvailable) {
+          if (opt.linkedInventoryItemId != existing.id ||
+              opt.isAvailable != existing.isAvailable) {
             onLinked();
             return ProductModifierOption(
               id: opt.id,
@@ -323,7 +451,7 @@ class InventorySyncService {
       finalMenuTypes = nextMenus;
     }
 
-    // 2. Synchroniser les options de tous les produits
+    // 2. Synchroniser les options et liens directs de tous les produits
     final prodSnap = await _db
         .collection('products')
         .where('restaurantId', whereIn: keys)
@@ -365,31 +493,54 @@ class InventorySyncService {
         );
       }
 
-      bool directAvailChanged = false;
+      bool directChanged = false;
       bool nextDirectAvail = product.isAvailable;
-      if (product.linkedInventoryItemId != null &&
-          byId.containsKey(product.linkedInventoryItemId)) {
-        final invAvail = byId[product.linkedInventoryItemId!]!.isAvailable;
-        if (product.isAvailable != invAvail) {
-          nextDirectAvail = invAvail;
-          directAvailChanged = true;
+      String? nextDirectLink = product.linkedInventoryItemId;
+      if (nextDirectLink != null && duplicateRedirect.containsKey(nextDirectLink)) {
+        nextDirectLink = duplicateRedirect[nextDirectLink];
+      }
+
+      final normProdName = InventorySyncHelper.normalizeName(product.name);
+      InventoryItemModel? matchedInv;
+      if (nextDirectLink != null && byId.containsKey(nextDirectLink)) {
+        matchedInv = byId[nextDirectLink];
+      } else if (normProdName.isNotEmpty && byNormName.containsKey(normProdName)) {
+        matchedInv = byNormName[normProdName];
+      }
+
+      if (matchedInv != null) {
+        if (product.linkedInventoryItemId != matchedInv.id ||
+            product.isAvailable != matchedInv.isAvailable) {
+          nextDirectLink = matchedInv.id;
+          nextDirectAvail = matchedInv.isAvailable;
+          directChanged = true;
+          linkedDirectProducts++;
         }
       }
 
-      if (prodChanged || directAvailChanged) {
+      if (prodChanged || directChanged) {
         pendingProductUpdates.add((
           ref: pDoc.reference,
           data: {
             if (prodChanged)
               'modifierGroups': nextGroups.map((e) => e.toJson()).toList(),
-            if (directAvailChanged) 'isAvailable': nextDirectAvail,
+            if (directChanged) 'isAvailable': nextDirectAvail,
+            if (directChanged) 'linkedInventoryItemId': nextDirectLink,
           },
         ));
       }
     }
 
+    if (pendingInvUpdates.isNotEmpty) {
+      await _commitChunkedUpdates(pendingInvUpdates);
+    }
+
     if (pendingNewItems.isNotEmpty) {
       await _commitChunkedUpdates(pendingNewItems, isSet: true);
+    }
+
+    if (duplicateDeletes.isNotEmpty) {
+      await _commitChunkedDeletes(duplicateDeletes);
     }
 
     if (menuChanged && resto != null) {
@@ -405,8 +556,10 @@ class InventorySyncService {
 
     return InventorySyncSummary(
       createdItems: createdItems,
+      mergedDuplicates: mergedDuplicates,
       linkedMenuOptions: linkedMenuOptions,
       linkedProductOptions: linkedProductOptions,
+      linkedDirectProducts: linkedDirectProducts,
       updatedMenuTypes: finalMenuTypes,
     );
   }

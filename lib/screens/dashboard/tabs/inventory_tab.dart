@@ -7,6 +7,8 @@ import '../../../widgets/glass_container.dart';
 
 enum _InventoryStockFilter { all, inStock, outOfStock }
 
+enum _InventoryViewMode { optionsAndMenus, dishes }
+
 class InventoryTab extends StatefulWidget {
   const InventoryTab({super.key});
 
@@ -18,6 +20,7 @@ class _InventoryTabState extends State<InventoryTab> {
   String? _selectedRestaurantId;
   String _searchQuery = '';
   _InventoryStockFilter _filter = _InventoryStockFilter.all;
+  _InventoryViewMode _viewMode = _InventoryViewMode.optionsAndMenus;
   final Set<String> _busyItemIds = {};
   bool _isSyncingAll = false;
 
@@ -53,7 +56,7 @@ class _InventoryTabState extends State<InventoryTab> {
       if (!mounted) return;
       final stateLabel = newValue ? 'En stock' : 'Rupture';
       final details = res.totalUpdated > 0
-          ? ' • ${res.menuOptionsUpdated} option(s) menu, ${res.productOptionsUpdated} option(s) plat synchronisées'
+          ? ' • ${res.menuOptionsUpdated} option(s) menu, ${res.productOptionsUpdated} option(s) plat, ${res.productsUpdated} plat(s) synchronisés'
           : '';
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -131,8 +134,10 @@ class _InventoryTabState extends State<InventoryTab> {
     );
 
     int totalCreated = 0;
+    int totalMerged = 0;
     int totalMenuOpts = 0;
     int totalProductOpts = 0;
+    int totalDirectProducts = 0;
 
     try {
       final restaurants = await FirebaseFirestore.instance.collection('restaurants').get();
@@ -143,15 +148,22 @@ class _InventoryTabState extends State<InventoryTab> {
           restaurantName: rName,
         );
         totalCreated += summary.createdItems;
+        totalMerged += summary.mergedDuplicates;
         totalMenuOpts += summary.linkedMenuOptions;
         totalProductOpts += summary.linkedProductOptions;
+        totalDirectProducts += summary.linkedDirectProducts;
       }
       if (!context.mounted) return;
       Navigator.pop(context);
+      final extraParts = <String>[
+        if (totalMerged > 0) '$totalMerged doublon(s) fusionné(s)',
+        if (totalDirectProducts > 0) '$totalDirectProducts plat(s) direct(s) relié(s)',
+      ];
+      final extraText = extraParts.isEmpty ? '' : ' • ${extraParts.join(', ')}';
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Synchronisation terminée : $totalCreated article(s) créé(s), $totalMenuOpts option(s) menu et $totalProductOpts option(s) plat reliées.',
+            'Synchronisation terminée : $totalCreated article(s) créé(s), $totalMenuOpts option(s) menu et $totalProductOpts option(s) plat reliées$extraText.',
             style: const TextStyle(color: Colors.white),
           ),
           backgroundColor: Colors.green,
@@ -300,17 +312,37 @@ class _InventoryTabState extends State<InventoryTab> {
                     runSpacing: 10,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
+                      _viewModeChip(
+                        _InventoryViewMode.optionsAndMenus,
+                        'Options & Menus',
+                        Icons.tune,
+                      ),
+                      _viewModeChip(
+                        _InventoryViewMode.dishes,
+                        'Plats de la carte',
+                        Icons.fastfood_outlined,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
                       SizedBox(
                         width: isMobile ? double.infinity : 300,
                         child: TextField(
                           style: const TextStyle(color: Colors.white, fontSize: 13.5),
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
                             isDense: true,
-                            prefixIcon: Icon(Icons.search, color: Colors.white54, size: 18),
-                            hintText: 'Rechercher un article (ex: Coca, Frites...)',
-                            hintStyle: TextStyle(color: Colors.white38, fontSize: 13),
-                            enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: Colors.white24)),
-                            focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.emeraldGreen)),
+                            prefixIcon: const Icon(Icons.search, color: Colors.white54, size: 18),
+                            hintText: _viewMode == _InventoryViewMode.dishes
+                                ? 'Rechercher un plat...'
+                                : 'Rechercher un article (ex: Coca, Frites...)',
+                            hintStyle: const TextStyle(color: Colors.white38, fontSize: 13),
+                            enabledBorder: const OutlineInputBorder(borderSide: BorderSide(color: Colors.white24)),
+                            focusedBorder: const OutlineInputBorder(borderSide: BorderSide(color: AppTheme.emeraldGreen)),
                           ),
                           onChanged: (v) => setState(() => _searchQuery = v.trim().toLowerCase()),
                         ),
@@ -324,142 +356,176 @@ class _InventoryTabState extends State<InventoryTab> {
                   Expanded(
                     child: StreamBuilder<QuerySnapshot>(
                       stream: FirebaseFirestore.instance
-                          .collection('inventory_items')
+                          .collection('products')
                           .where('restaurantId', whereIn: queryKeys)
                           .snapshots(),
-                      builder: (context, snapshot) {
-                        if (snapshot.hasError) {
-                          return Text('Erreur: ${snapshot.error}', style: const TextStyle(color: Colors.redAccent));
-                        }
-                        if (snapshot.connectionState == ConnectionState.waiting) {
-                          return const Center(child: CircularProgressIndicator(color: AppTheme.emeraldGreen));
-                        }
-
-                        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-                          return const GlassContainer(
-                            padding: EdgeInsets.all(24),
-                            child: Center(
-                              child: Text('Aucun article en inventaire pour ce restaurant.', style: TextStyle(color: Colors.white70, fontSize: 18)),
-                            ),
-                          );
-                        }
-
-                        final items = snapshot.data!.docs.map((doc) {
+                      builder: (context, prodSnap) {
+                        final allProducts = (prodSnap.data?.docs ?? const []).map((doc) {
                           final data = Map<String, dynamic>.from(doc.data() as Map);
                           data['id'] = doc.id;
-                          return InventoryItemModel.fromJson(data);
-                        }).where((item) {
-                          if (_searchQuery.isNotEmpty &&
-                              !item.name.toLowerCase().contains(_searchQuery)) {
-                            return false;
-                          }
-                          return switch (_filter) {
-                            _InventoryStockFilter.inStock => item.isAvailable,
-                            _InventoryStockFilter.outOfStock => !item.isAvailable,
-                            _InventoryStockFilter.all => true,
-                          };
-                        }).toList()
-                          ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+                          return ProductModel.fromJson(data);
+                        }).toList();
 
-                        if (items.isEmpty) {
-                          return const GlassContainer(
-                            padding: EdgeInsets.all(24),
-                            child: Center(
-                              child: Text('Aucun article ne correspond aux filtres.', style: TextStyle(color: Colors.white60, fontSize: 15)),
-                            ),
+                        if (_viewMode == _InventoryViewMode.dishes) {
+                          return _buildDishesView(
+                            selectedResto,
+                            allProducts,
+                            prodSnap.hasError ? prodSnap.error : null,
+                            prodSnap.connectionState == ConnectionState.waiting && !prodSnap.hasData,
+                            isMobile,
                           );
                         }
 
-                        return GridView.builder(
-                          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                            maxCrossAxisExtent: 270,
-                            mainAxisExtent: 165,
-                            crossAxisSpacing: 16,
-                            mainAxisSpacing: 16,
-                          ),
-                          itemCount: items.length,
-                          itemBuilder: (context, index) {
-                            final item = items[index];
-                            final isBusy = _busyItemIds.contains(item.id);
-                            final menuCount = InventorySyncHelper.countMenuTypesUsingItem(
-                              selectedResto.menuTypes,
-                              inventoryItemId: item.id,
-                              inventoryItemName: item.name,
-                            );
+                        return StreamBuilder<QuerySnapshot>(
+                          stream: FirebaseFirestore.instance
+                              .collection('inventory_items')
+                              .where('restaurantId', whereIn: queryKeys)
+                              .snapshots(),
+                          builder: (context, snapshot) {
+                            if (snapshot.hasError) {
+                              return Text('Erreur: ${snapshot.error}', style: const TextStyle(color: Colors.redAccent));
+                            }
+                            if (snapshot.connectionState == ConnectionState.waiting) {
+                              return const Center(child: CircularProgressIndicator(color: AppTheme.emeraldGreen));
+                            }
 
-                            return GlassContainer(
-                              padding: const EdgeInsets.all(14),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Row(
+                            if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                              return const GlassContainer(
+                                padding: EdgeInsets.all(24),
+                                child: Center(
+                                  child: Text('Aucun article en inventaire pour ce restaurant.', style: TextStyle(color: Colors.white70, fontSize: 18)),
+                                ),
+                              );
+                            }
+
+                            final items = snapshot.data!.docs.map((doc) {
+                              final data = Map<String, dynamic>.from(doc.data() as Map);
+                              data['id'] = doc.id;
+                              return InventoryItemModel.fromJson(data);
+                            }).where((item) {
+                              if (_searchQuery.isNotEmpty &&
+                                  !InventorySyncHelper.normalizeName(item.name)
+                                      .contains(InventorySyncHelper.normalizeName(_searchQuery))) {
+                                return false;
+                              }
+                              return switch (_filter) {
+                                _InventoryStockFilter.inStock => item.isAvailable,
+                                _InventoryStockFilter.outOfStock => !item.isAvailable,
+                                _InventoryStockFilter.all => true,
+                              };
+                            }).toList()
+                              ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+
+                            if (items.isEmpty) {
+                              return const GlassContainer(
+                                padding: EdgeInsets.all(24),
+                                child: Center(
+                                  child: Text('Aucun article ne correspond aux filtres.', style: TextStyle(color: Colors.white60, fontSize: 15)),
+                                ),
+                              );
+                            }
+
+                            return GridView.builder(
+                              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                                maxCrossAxisExtent: 280,
+                                mainAxisExtent: 175,
+                                crossAxisSpacing: 16,
+                                mainAxisSpacing: 16,
+                              ),
+                              itemCount: items.length,
+                              itemBuilder: (context, index) {
+                                final item = items[index];
+                                final isBusy = _busyItemIds.contains(item.id);
+                                final menuCount = InventorySyncHelper.countMenuTypesUsingItem(
+                                  selectedResto.menuTypes,
+                                  inventoryItemId: item.id,
+                                  inventoryItemName: item.name,
+                                );
+                                final productCount = InventorySyncHelper.countProductsUsingItem(
+                                  allProducts,
+                                  inventoryItemId: item.id,
+                                  inventoryItemName: item.name,
+                                );
+                                final usageParts = <String>[
+                                  if (menuCount > 0) '$menuCount menu(s)',
+                                  if (productCount > 0) '$productCount plat(s)',
+                                ];
+
+                                return GlassContainer(
+                                  padding: const EdgeInsets.all(14),
+                                  child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          item.name,
-                                          style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold, color: Colors.white),
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                      IconButton(
-                                        icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 20),
-                                        padding: EdgeInsets.zero,
-                                        constraints: const BoxConstraints(),
-                                        onPressed: isBusy
-                                            ? null
-                                            : () => _confirmAndDeleteItem(
-                                                  item,
-                                                  selectedResto.id,
-                                                  selectedResto.name,
-                                                ),
-                                      ),
-                                    ],
-                                  ),
-                                  if (menuCount > 0)
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                      decoration: BoxDecoration(
-                                        color: Colors.amberAccent.withValues(alpha: 0.14),
-                                        borderRadius: BorderRadius.circular(6),
-                                      ),
-                                      child: Text(
-                                        'Utilisé dans $menuCount menu(s)',
-                                        style: const TextStyle(color: Colors.amberAccent, fontSize: 11, fontWeight: FontWeight.w600),
-                                      ),
-                                    ),
-                                  Row(
                                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                     children: [
-                                      Text(
-                                        item.isAvailable ? 'En Stock' : 'Rupture',
-                                        style: TextStyle(
-                                          color: item.isAvailable ? AppTheme.emeraldGreen : Colors.redAccent,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                      isBusy
-                                          ? const SizedBox(
-                                              width: 22,
-                                              height: 22,
-                                              child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.emeraldGreen),
-                                            )
-                                          : Switch(
-                                              value: item.isAvailable,
-                                              activeThumbColor: AppTheme.emeraldGreen,
-                                              onChanged: (val) => _toggleItem(
-                                                item,
-                                                selectedResto.id,
-                                                selectedResto.name,
-                                                val,
-                                              ),
+                                      Row(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              item.name,
+                                              style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold, color: Colors.white),
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
                                             ),
+                                          ),
+                                          IconButton(
+                                            icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 20),
+                                            padding: EdgeInsets.zero,
+                                            constraints: const BoxConstraints(),
+                                            onPressed: isBusy
+                                                ? null
+                                                : () => _confirmAndDeleteItem(
+                                                      item,
+                                                      selectedResto.id,
+                                                      selectedResto.name,
+                                                    ),
+                                          ),
+                                        ],
+                                      ),
+                                      if (usageParts.isNotEmpty)
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                          decoration: BoxDecoration(
+                                            color: Colors.amberAccent.withValues(alpha: 0.14),
+                                            borderRadius: BorderRadius.circular(6),
+                                          ),
+                                          child: Text(
+                                            usageParts.join(' • '),
+                                            style: const TextStyle(color: Colors.amberAccent, fontSize: 11, fontWeight: FontWeight.w600),
+                                          ),
+                                        ),
+                                      Row(
+                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Text(
+                                            item.isAvailable ? 'En Stock' : 'Rupture',
+                                            style: TextStyle(
+                                              color: item.isAvailable ? AppTheme.emeraldGreen : Colors.redAccent,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                          isBusy
+                                              ? const SizedBox(
+                                                  width: 22,
+                                                  height: 22,
+                                                  child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.emeraldGreen),
+                                                )
+                                              : Switch(
+                                                  value: item.isAvailable,
+                                                  activeThumbColor: AppTheme.emeraldGreen,
+                                                  onChanged: (val) => _toggleItem(
+                                                    item,
+                                                    selectedResto.id,
+                                                    selectedResto.name,
+                                                    val,
+                                                  ),
+                                                ),
+                                        ],
+                                      ),
                                     ],
                                   ),
-                                ],
-                              ),
+                                );
+                              },
                             );
                           },
                         );
@@ -472,6 +538,217 @@ class _InventoryTabState extends State<InventoryTab> {
           ),
         );
       },
+    );
+  }
+
+  Future<void> _toggleProduct(
+    RestaurantModel resto,
+    ProductModel product,
+    bool newValue,
+  ) async {
+    final busyKey = 'prod:${product.id}';
+    setState(() => _busyItemIds.add(busyKey));
+    try {
+      final res = await InventorySyncService.setProductAvailability(
+        restaurantId: resto.id,
+        restaurantName: resto.name,
+        product: product,
+        isAvailable: newValue,
+      );
+      if (!mounted) return;
+      final stateLabel = newValue ? 'En stock' : 'Rupture';
+      final details = (res.menuOptionsUpdated > 0 || res.productOptionsUpdated > 0)
+          ? ' • ${res.menuOptionsUpdated} option(s) menu, ${res.productOptionsUpdated} option(s) plat synchronisées'
+          : '';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${product.name} : $stateLabel$details'),
+          backgroundColor: newValue ? AppTheme.emeraldGreen : Colors.orangeAccent,
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Erreur : $e'), backgroundColor: Colors.redAccent),
+      );
+    } finally {
+      if (mounted) setState(() => _busyItemIds.remove(busyKey));
+    }
+  }
+
+  Widget _buildDishesView(
+    RestaurantModel resto,
+    List<ProductModel> allProducts,
+    Object? error,
+    bool isLoading,
+    bool isMobile,
+  ) {
+    if (error != null) {
+      return Text('Erreur: $error', style: const TextStyle(color: Colors.redAccent));
+    }
+    if (isLoading) {
+      return const Center(child: CircularProgressIndicator(color: AppTheme.emeraldGreen));
+    }
+    if (allProducts.isEmpty) {
+      return const GlassContainer(
+        padding: EdgeInsets.all(24),
+        child: Center(
+          child: Text('Aucun plat configuré pour ce restaurant.', style: TextStyle(color: Colors.white60, fontSize: 16)),
+        ),
+      );
+    }
+
+    final normSearch = InventorySyncHelper.normalizeName(_searchQuery);
+    final filtered = allProducts.where((p) {
+      if (normSearch.isNotEmpty &&
+          !InventorySyncHelper.normalizeName(p.name).contains(normSearch) &&
+          !InventorySyncHelper.normalizeName(p.category).contains(normSearch)) {
+        return false;
+      }
+      return switch (_filter) {
+        _InventoryStockFilter.inStock => p.isAvailable,
+        _InventoryStockFilter.outOfStock => !p.isAvailable,
+        _InventoryStockFilter.all => true,
+      };
+    }).toList()
+      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+
+    if (filtered.isEmpty) {
+      return const GlassContainer(
+        padding: EdgeInsets.all(24),
+        child: Center(
+          child: Text('Aucun plat ne correspond aux filtres.', style: TextStyle(color: Colors.white60, fontSize: 15)),
+        ),
+      );
+    }
+
+    return ListView.separated(
+      itemCount: filtered.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
+      itemBuilder: (context, index) {
+        final product = filtered[index];
+        final isBusy = _busyItemIds.contains('prod:${product.id}');
+        final menuCount = product.menuConfigs.where((c) => c.enabled).length;
+
+        return GlassContainer(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: product.image.isNotEmpty
+                    ? Image.network(
+                        product.image,
+                        width: 48,
+                        height: 48,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => const Icon(Icons.fastfood, color: Colors.white54, size: 32),
+                      )
+                    : Container(
+                        width: 48,
+                        height: 48,
+                        color: Colors.white10,
+                        child: const Icon(Icons.fastfood, color: AppTheme.emeraldGreen, size: 24),
+                      ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      product.name,
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
+                    ),
+                    const SizedBox(height: 4),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: [
+                        Text(
+                          product.category,
+                          style: const TextStyle(color: Colors.white54, fontSize: 12),
+                        ),
+                        if (menuCount > 0)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                            decoration: BoxDecoration(
+                              color: Colors.amberAccent.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              '$menuCount formule(s) menu',
+                              style: const TextStyle(color: Colors.amberAccent, fontSize: 10.5, fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                        if (product.hasManualBadge)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                            decoration: BoxDecoration(
+                              color: Color(ProductBadgeHelper.parseHexColorInt(product.badgeColorHex)),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              product.badgeText,
+                              style: TextStyle(
+                                color: ProductBadgeHelper.useDarkTextForHex(product.badgeColorHex)
+                                    ? const Color(0xFF111827)
+                                    : Colors.white,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              if (!isMobile) ...[
+                Text(
+                  product.isAvailable ? 'En Stock' : 'Rupture',
+                  style: TextStyle(
+                    color: product.isAvailable ? AppTheme.emeraldGreen : Colors.redAccent,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12.5,
+                  ),
+                ),
+                const SizedBox(width: 8),
+              ],
+              isBusy
+                  ? const SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.emeraldGreen),
+                    )
+                  : Switch(
+                      value: product.isAvailable,
+                      activeThumbColor: AppTheme.emeraldGreen,
+                      onChanged: (val) => _toggleProduct(resto, product, val),
+                    ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _viewModeChip(_InventoryViewMode mode, String label, IconData icon) {
+    final selected = _viewMode == mode;
+    return ChoiceChip(
+      avatar: Icon(icon, size: 16, color: selected ? AppTheme.emeraldGreen : Colors.white60),
+      label: Text(label),
+      selected: selected,
+      selectedColor: AppTheme.emeraldGreen.withValues(alpha: 0.22),
+      backgroundColor: Colors.white10,
+      labelStyle: TextStyle(
+        color: selected ? AppTheme.emeraldGreen : Colors.white70,
+        fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+        fontSize: 13,
+      ),
+      side: BorderSide(color: selected ? AppTheme.emeraldGreen : Colors.white24),
+      onSelected: (_) => setState(() => _viewMode = mode),
     );
   }
 

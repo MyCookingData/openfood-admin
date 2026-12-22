@@ -4,23 +4,24 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
-  <title>OpenFood — Documentation Globale Fonctionnelle & Technique</title>
+  <title>OpenFood — Documentation Globale Fonctionnelle &amp; Technique (v2.0)</title>
   <style>
     :root {
       --bg: #0a0f14;
       --bg-elev: #111922;
-      --bg-card: rgba(17, 25, 34, 0.86);
+      --bg-card: rgba(17, 25, 34, 0.88);
       --border: rgba(255, 255, 255, 0.09);
-      --border-em: rgba(16, 185, 129, 0.35);
+      --border-em: rgba(16, 185, 129, 0.36);
       --emerald: #10b981;
       --emerald-soft: rgba(16, 185, 129, 0.14);
       --amber: #f59e0b;
       --blue: #38bdf8;
+      --purple: #a78bfa;
       --red: #f87171;
       --text: #e5e7eb;
       --muted: #9ca3af;
       --code-bg: #080c10;
-      --sidebar-w: 270px;
+      --sidebar-w: 280px;
     }
 
     * { box-sizing: border-box; }
@@ -31,14 +32,11 @@
       background: radial-gradient(circle at top right, rgba(16, 185, 129, 0.09), transparent 45%), var(--bg);
       color: var(--text);
       line-height: 1.5;
-      font-size: 14px;
+      font-size: 13.5px;
     }
 
     /* Layout */
-    .layout {
-      display: flex;
-      min-height: 100vh;
-    }
+    .layout { display: flex; min-height: 100vh; }
 
     aside.sidebar {
       width: var(--sidebar-w);
@@ -60,7 +58,7 @@
       display: flex;
       align-items: center;
       gap: 10px;
-      padding: 8px 10px;
+      padding: 9px 11px;
       border-radius: 12px;
       background: var(--emerald-soft);
       border: 1px solid var(--border-em);
@@ -73,14 +71,10 @@
       box-shadow: 0 0 10px var(--emerald);
       flex-shrink: 0;
     }
-    .brand-title { font-weight: 700; font-size: 13.5px; color: #fff; }
+    .brand-title { font-weight: 800; font-size: 13.5px; color: #fff; letter-spacing: 0.03em; }
     .brand-sub { font-size: 11px; color: var(--emerald); }
 
-    .search-box {
-      display: flex;
-      gap: 6px;
-      align-items: center;
-    }
+    .search-box { display: flex; gap: 6px; align-items: center; }
     .search-box input {
       width: 100%;
       padding: 8px 10px;
@@ -92,6 +86,12 @@
       outline: none;
     }
     .search-box input:focus { border-color: var(--emerald); }
+    .search-count {
+      font-size: 11px;
+      color: var(--emerald);
+      min-height: 14px;
+      padding: 0 2px;
+    }
     .btn-clear {
       background: var(--bg-elev);
       color: var(--muted);
@@ -108,14 +108,10 @@
       text-transform: uppercase;
       letter-spacing: 0.08em;
       color: var(--muted);
-      padding: 4px 8px 0;
+      padding: 2px 8px 0;
       font-weight: 700;
     }
-    nav.toc {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
+    nav.toc { display: flex; flex-direction: column; gap: 3px; }
     nav.toc a {
       text-decoration: none;
       color: var(--muted);
@@ -127,7 +123,7 @@
     }
     nav.toc a:hover, nav.toc a.active {
       color: #fff;
-      background: rgba(16, 185, 129, 0.1);
+      background: rgba(16, 185, 129, 0.12);
       border-left-color: var(--emerald);
     }
 
@@ -145,11 +141,11 @@
     main.content {
       margin-left: var(--sidebar-w);
       flex: 1;
-      padding: 26px 30px 64px;
-      max-width: 1280px;
+      padding: 26px 30px 72px;
+      max-width: 1320px;
     }
 
-    /* Mobile toggle */
+    /* Mobile bar */
     .mobile-bar {
       display: none;
       position: sticky;
@@ -172,47 +168,50 @@
       cursor: pointer;
     }
 
-    /* Hero + KPIs */
+    /* Hero & KPIs */
     .hero {
-      background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(17, 25, 34, 0.92));
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.15), rgba(17, 25, 34, 0.94));
       border: 1px solid var(--border-em);
       border-radius: 16px;
       padding: 20px 22px;
-      margin-bottom: 22px;
+      margin-bottom: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .hero-top {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
+      gap: 12px;
     }
-    .hero h1 {
-      margin: 0 0 4px;
-      font-size: 22px;
-      color: #fff;
-    }
-    .hero p {
-      margin: 0;
-      color: var(--muted);
-      font-size: 13px;
+    .hero h1 { margin: 0 0 4px; font-size: 22px; color: #fff; }
+    .hero p { margin: 0; color: var(--muted); font-size: 13px; }
+    .hero-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
     }
     .kpi-grid {
       display: grid;
-      grid-template-columns: repeat(5, minmax(110px, 1fr));
-      gap: 10px;
+      grid-template-columns: repeat(7, minmax(105px, 1fr));
+      gap: 9px;
       width: 100%;
     }
     .kpi {
-      background: rgba(8, 12, 16, 0.72);
+      background: rgba(8, 12, 16, 0.78);
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 10px 12px;
+      padding: 10px 11px;
     }
-    .kpi .val { font-size: 19px; font-weight: 800; color: var(--emerald); }
-    .kpi .lbl { font-size: 11px; color: var(--muted); }
+    .kpi .val { font-size: 18px; font-weight: 800; color: var(--emerald); line-height: 1.15; }
+    .kpi .lbl { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
 
     /* Sections & Cards */
     section.doc-section {
-      margin-bottom: 34px;
+      margin-bottom: 38px;
       scroll-margin-top: 20px;
     }
     .sec-head {
@@ -232,11 +231,7 @@
       font-weight: 800;
       font-size: 12px;
     }
-    .sec-head h2 {
-      margin: 0;
-      font-size: 18px;
-      color: #fff;
-    }
+    .sec-head h2 { margin: 0; font-size: 18px; color: #fff; }
 
     .grid-2 {
       display: grid;
@@ -266,6 +261,27 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .callout {
+      border-radius: 11px;
+      padding: 11px 14px;
+      margin-bottom: 14px;
+      font-size: 12.5px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      background: rgba(56, 189, 248, 0.08);
+      color: #e0f2fe;
+    }
+    .callout.warn {
+      border-color: rgba(245, 158, 11, 0.4);
+      background: rgba(245, 158, 11, 0.08);
+      color: #fef3c7;
+    }
+    .callout.danger {
+      border-color: rgba(248, 113, 113, 0.4);
+      background: rgba(248, 113, 113, 0.08);
+      color: #fee2e2;
     }
 
     ul.compact {
@@ -275,7 +291,7 @@
       flex-direction: column;
       gap: 5px;
     }
-    ul.compact li { color: var(--text); font-size: 13px; }
+    ul.compact li { color: var(--text); font-size: 12.8px; }
     ul.compact li strong { color: #fff; }
 
     /* Badges */
@@ -283,7 +299,7 @@
       display: inline-block;
       padding: 2px 7px;
       border-radius: 6px;
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 700;
       border: 1px solid transparent;
       white-space: nowrap;
@@ -291,6 +307,7 @@
     .b-em { background: rgba(16,185,129,0.14); color: var(--emerald); border-color: rgba(16,185,129,0.35); }
     .b-bl { background: rgba(56,189,248,0.14); color: var(--blue); border-color: rgba(56,189,248,0.35); }
     .b-am { background: rgba(245,158,11,0.14); color: var(--amber); border-color: rgba(245,158,11,0.35); }
+    .b-pu { background: rgba(167,139,250,0.14); color: var(--purple); border-color: rgba(167,139,250,0.35); }
     .b-rd { background: rgba(248,113,113,0.14); color: var(--red); border-color: rgba(248,113,113,0.35); }
 
     code {
@@ -299,7 +316,7 @@
       border: 1px solid var(--border);
       padding: 1px 5px;
       border-radius: 5px;
-      font-size: 11.5px;
+      font-size: 11.3px;
       color: #a7f3d0;
     }
 
@@ -311,11 +328,7 @@
       background: var(--bg-elev);
       margin-bottom: 14px;
     }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 12.5px;
-    }
+    table { width: 100%; border-collapse: collapse; font-size: 12.2px; }
     th, td {
       text-align: left;
       padding: 8px 11px;
@@ -323,17 +336,17 @@
       vertical-align: top;
     }
     th {
-      background: rgba(255, 255, 255, 0.03);
+      background: rgba(255, 255, 255, 0.035);
       color: #fff;
       font-weight: 700;
-      font-size: 11.5px;
+      font-size: 11px;
       text-transform: uppercase;
       letter-spacing: 0.04em;
     }
     tr:last-child td { border-bottom: none; }
     tr:hover td { background: rgba(255, 255, 255, 0.02); }
 
-    /* Mermaid Diagrams */
+    /* Diagrams */
     .diagram-card {
       background: #0d141c;
       border: 1px solid var(--border-em);
@@ -348,11 +361,7 @@
       margin-bottom: 8px;
       gap: 8px;
     }
-    .diagram-title {
-      font-weight: 700;
-      font-size: 13px;
-      color: var(--emerald);
-    }
+    .diagram-title { font-weight: 700; font-size: 13px; color: var(--emerald); }
     .btn-zoom {
       background: rgba(255,255,255,0.06);
       color: var(--text);
@@ -370,19 +379,16 @@
       padding: 6px 0;
       cursor: zoom-in;
     }
-    .mermaid-box svg {
-      max-width: 100%;
-      height: auto;
-    }
+    .mermaid-box svg { max-width: 100%; height: auto; }
 
     /* Lightbox Modal */
     .modal-backdrop {
       display: none;
       position: fixed;
       inset: 0;
-      background: rgba(4, 7, 10, 0.9);
+      background: rgba(4, 7, 10, 0.92);
       z-index: 100;
-      padding: 24px;
+      padding: 20px;
       align-items: center;
       justify-content: center;
     }
@@ -392,7 +398,7 @@
       border: 1px solid var(--border-em);
       border-radius: 14px;
       width: 96vw;
-      height: 90vh;
+      height: 91vh;
       display: flex;
       flex-direction: column;
       overflow: hidden;
@@ -412,12 +418,7 @@
       align-items: center;
       justify-content: center;
     }
-    .modal-body svg {
-      width: auto;
-      max-width: none;
-      min-width: 65vw;
-      height: auto;
-    }
+    .modal-body svg { width: auto; max-width: none; min-width: 68vw; height: auto; }
 
     .hidden-search { display: none !important; }
     .empty-search {
@@ -430,6 +431,9 @@
       margin-bottom: 20px;
     }
 
+    @media (max-width: 1120px) {
+      .kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
     @media (max-width: 960px) {
       .mobile-bar { display: flex; }
       aside.sidebar {
@@ -438,10 +442,7 @@
         top: 46px;
       }
       aside.sidebar.open { transform: translateX(0); }
-      main.content {
-        margin-left: 0;
-        padding: 16px 14px 48px;
-      }
+      main.content { margin-left: 0; padding: 16px 14px 48px; }
       .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .grid-2, .grid-3 { grid-template-columns: 1fr; }
     }
@@ -450,7 +451,7 @@
       aside.sidebar, .mobile-bar, .btn-zoom { display: none !important; }
       main.content { margin-left: 0 !important; max-width: 100% !important; padding: 0 !important; }
       body { background: #fff; color: #111; }
-      .card, .diagram-card, .table-wrap, .hero {
+      .card, .diagram-card, .table-wrap, .hero, .callout {
         background: #fff !important;
         color: #111 !important;
         border-color: #ccc !important;
@@ -465,7 +466,7 @@
 
 <div class="mobile-bar">
   <button class="btn-menu" onclick="toggleSidebar()">☰ Sommaire</button>
-  <span style="font-weight:700;color:#fff;font-size:13px;">OpenFood Docs</span>
+  <span style="font-weight:700;color:#fff;font-size:13px;">OpenFood Docs v2.0</span>
   <button class="btn-clear" onclick="window.print()">PDF</button>
 </div>
 
@@ -475,50 +476,67 @@
       <div class="brand-dot"></div>
       <div>
         <div class="brand-title">OPENFOOD DOCS</div>
-        <div class="brand-sub">Fonctionnel & Technique</div>
+        <div class="brand-sub">v2.0 • Fonctionnel &amp; Technique</div>
       </div>
     </div>
 
-    <div class="search-box">
-      <input id="searchInput" type="search" placeholder="Filtrer (ex: Stripe, Menu, FCM...)" oninput="filterDocs()" />
-      <button class="btn-clear" onclick="resetSearch()" title="Réinitialiser">✕</button>
+    <div>
+      <div class="search-box">
+        <input id="searchInput" type="search" placeholder="Filtrer (Stripe, Brevo, Parrainage...)" oninput="filterDocs()" />
+        <button class="btn-clear" onclick="resetSearch()" title="Réinitialiser">✕</button>
+      </div>
+      <div id="searchCount" class="search-count"></div>
     </div>
 
-    <div class="nav-group-label">Sommaire</div>
+    <div class="nav-group-label">Sommaire (8 Chapitres)</div>
     <nav class="toc" id="tocNav">
-      <a href="#sec-1" data-sec="sec-1">1. Vue d’ensemble & Architecture</a>
-      <a href="#sec-2" data-sec="sec-2">2. Modèle de Données & Firestore</a>
-      <a href="#sec-3" data-sec="sec-3">3. Parcours par Acteur</a>
-      <a href="#sec-4" data-sec="sec-4">4. Flux Critiques & Moteurs</a>
-      <a href="#sec-5" data-sec="sec-5">5. Référence API Backend</a>
-      <a href="#sec-6" data-sec="sec-6">6. CI/CD, Tests & Runbook</a>
+      <a href="#sec-1" data-sec="sec-1">1. Architecture Système</a>
+      <a href="#sec-2" data-sec="sec-2">2. Données, Modèles &amp; RBAC</a>
+      <a href="#sec-3" data-sec="sec-3">3. Surfaces &amp; 19 Onglets Admin</a>
+      <a href="#sec-4" data-sec="sec-4">4. Commandes, Stripe &amp; Paliers</a>
+      <a href="#sec-5" data-sec="sec-5">5. Catalogue, Menus &amp; Stock</a>
+      <a href="#sec-6" data-sec="sec-6">6. Parrainage, Brevo &amp; CGU</a>
+      <a href="#sec-7" data-sec="sec-7">7. Notifications &amp; API Backend</a>
+      <a href="#sec-8" data-sec="sec-8">8. CI/CD, Crons, Tests &amp; Runbook</a>
     </nav>
 
     <div class="sidebar-footer">
-      <div>Build Mobile : <code>1.0.3+33</code></div>
-      <div>Portails Web : <code>openfood.fr/admin</code> &amp; <code>/restaurateur</code></div>
+      <div>Mise à jour : <strong>22/12/2026</strong></div>
+      <div>Mobile : <code>1.0.6+44</code></div>
+      <div>Web : <code>/admin/</code> &amp; <code>/restaurateur/</code></div>
       <div>Cliquer sur un schéma pour zoomer.</div>
     </div>
   </aside>
 
   <main class="content">
     <div class="hero">
-      <div>
-        <h1>OpenFood — Documentation Globale</h1>
-        <p>Architecture multi-applications, modèle Firestore, moteurs métier, API PHP/Stripe/FCM et chaîne de déploiement.</p>
+      <div class="hero-top">
+        <div>
+          <h1>OpenFood — Documentation Globale (v2.0)</h1>
+          <p>Référentiel fonctionnel et technique vérifié sur le code réel : 6 dépôts, 9 schémas Mermaid, Stripe Connect J+5, paliers modulables, inventaire 2 vues, Brevo v3, parrainage et CGU dynamiques.</p>
+        </div>
+        <div class="hero-meta">
+          <span class="badge b-em">v2.0 • 22/12/2026</span>
+          <span class="badge b-bl">Mobile 1.0.6+44</span>
+          <span class="badge b-pu">9 Schémas Mermaid</span>
+        </div>
       </div>
       <div class="kpi-grid">
         <div class="kpi"><div class="val">6</div><div class="lbl">Dépôts Git</div></div>
-        <div class="kpi"><div class="val">10+</div><div class="lbl">Collections Firestore</div></div>
-        <div class="kpi"><div class="val">14+1</div><div class="lbl">Onglets Admin</div></div>
-        <div class="kpi"><div class="val">16</div><div class="lbl">Endpoints API OVH</div></div>
-        <div class="kpi"><div class="val">53/53</div><div class="lbl">Tests Unitaires Dart</div></div>
+        <div class="kpi"><div class="val">25</div><div class="lbl">Modèles &amp; Helpers Dart</div></div>
+        <div class="kpi"><div class="val">12+</div><div class="lbl">Collections Firestore</div></div>
+        <div class="kpi"><div class="val">19</div><div class="lbl">Onglets Admin (18+Docs)</div></div>
+        <div class="kpi"><div class="val">6</div><div class="lbl">Onglets Restaurateur</div></div>
+        <div class="kpi"><div class="val">21</div><div class="lbl">Endpoints &amp; Crons PHP</div></div>
+        <div class="kpi"><div class="val">86</div><div class="lbl">Tests Dart (71+15)</div></div>
       </div>
     </div>
 
     <div id="emptySearch" class="empty-search">Aucun bloc ne correspond au filtre saisi.</div>
 
-    <!-- SECTION 1 -->
+    <!-- ================================================================ -->
+    <!-- SECTION 1 : ARCHITECTURE                                         -->
+    <!-- ================================================================ -->
     <section id="sec-1" class="doc-section">
       <div class="sec-head">
         <span class="sec-num">01</span>
@@ -529,19 +547,19 @@
         <div class="card searchable">
           <h3>Acteurs &amp; Surfaces</h3>
           <ul class="compact">
-            <li><strong>Client</strong> : App mobile Android / iOS (<code>openfood-mobile</code>) — découverte, commande, paiement, suivi app fermée.</li>
-            <li><strong>Restaurateur</strong> : App mobile + Portail Web (<code>openfood.fr/restaurateur/</code>) — commandes live, bip, menus, stock.</li>
-            <li><strong>Livreur</strong> : App mobile (rôle <code>livreur</code>) — disponibilité GPS, courses, historique, notifications Push.</li>
-            <li><strong>Administrateur</strong> : Portail Web (<code>openfood.fr/admin/</code>) — pilotage global, Stripe Connect, fiscalité, suivi livreurs, docs.</li>
+            <li><strong>Client</strong> : App mobile Android / iOS (<code>openfood-mobile</code>) — découverte, « À la une », personnalisation, paiement, suivi app fermée, parrainage, avis, CGU live.</li>
+            <li><strong>Restaurateur</strong> : App mobile + Portail Web (<code>openfood.fr/restaurateur/</code>) — commandes live, bip Web Audio, menus/badges/« À la une », inventaire 2 vues, taxes CSV, badge formule.</li>
+            <li><strong>Livreur</strong> : App mobile (rôle <code>livreur</code>) — bascule instantanée client↔livreur, statut en ligne + heartbeat 60 s, carte CartoDB, courses, virements Stripe, Push MAJ.</li>
+            <li><strong>Administrateur</strong> : Portail Web (<code>openfood.fr/admin/</code>) — pilotage global (18 onglets métiers + Documentation), Stripe Connect &amp; J+5, paliers, Brevo, parrainage, CGU.</li>
           </ul>
         </div>
         <div class="card searchable">
-          <h3>Stack Technique</h3>
+          <h3>Stack Technique Complète</h3>
           <ul class="compact">
-            <li><strong>Frontend</strong> : Flutter / Dart SDK <code>&gt;=3.0.0</code>, Provider, <code>cloud_firestore</code>, <code>flutter_stripe</code>, <code>fl_chart</code>.</li>
-            <li><strong>Cloud &amp; Auth</strong> : Firebase Auth (JWT), Cloud Firestore, Firebase Cloud Messaging (HTTP v1).</li>
-            <li><strong>Backend OVH</strong> : PHP 8+ (<code>https://openfood.fr/api/</code>) + Cron J+5 + Cloud Functions Node.js.</li>
-            <li><strong>Paiement</strong> : Stripe Connect Express (<em>Separate Charges &amp; Transfers</em>).</li>
+            <li><strong>Frontend</strong> : Flutter / Dart SDK <code>&gt;=3.0.0</code>, Provider, <code>cloud_firestore</code>, <code>flutter_stripe</code>, <code>flutter_map</code> (CartoDB CDN + <code>CachedTileProvider</code>), <code>fl_chart</code>.</li>
+            <li><strong>Cloud &amp; Auth</strong> : Firebase Auth (JWT), Cloud Firestore (temps réel), Firebase Cloud Messaging (HTTP v1).</li>
+            <li><strong>Backend OVH</strong> : PHP 8+ (<code>https://openfood.fr/api/</code>), 3 Crons CLI/CGI, Cloud Functions Node.js (fallback optionnel).</li>
+            <li><strong>Paiement &amp; CRM</strong> : Stripe Connect Express (<em>Separate Charges &amp; Transfers</em> + séquestre J+5) &amp; Brevo API v3 (emails, SMS, CRM, rapports PDF).</li>
           </ul>
         </div>
       </div>
@@ -549,15 +567,15 @@
       <div class="table-wrap searchable">
         <table>
           <thead>
-            <tr><th>Dépôt</th><th>Technologie</th><th>Rôle principal</th><th>Cible / Production</th></tr>
+            <tr><th>Dépôt Git</th><th>Stack</th><th>Rôle principal</th><th>Cible / Production</th></tr>
           </thead>
           <tbody>
-            <tr><td><code>openfood-models</code></td><td>Package Dart (<code>&gt;=3.0.0</code>)</td><td>Modèles métier &amp; helpers partagés (TVA, commissions, menus, stock)</td><td>Dépendance locale des 3 apps Flutter</td></tr>
-            <tr><td><code>openfood-mobile</code></td><td>Flutter iOS/Android</td><td>App unifiée Client / Restaurateur / Livreur (<code>1.0.3+33</code>)</td><td>Google Play (Internal) &amp; TestFlight</td></tr>
-            <tr><td><code>openfood-admin</code></td><td>Flutter Web (Dart <code>^3.11.4</code>)</td><td>Console d’administration globale (14 onglets métiers + Documentation)</td><td><code>https://openfood.fr/admin/</code></td></tr>
-            <tr><td><code>openfood-restaurateur</code></td><td>Flutter Web</td><td>Espace partenaire restaurant (6 onglets : Vue d’ensemble, Commandes, Infos, Menu, Stock, Taxes)</td><td><code>https://openfood.fr/restaurateur/</code></td></tr>
-            <tr><td><code>openfood-backend</code></td><td>PHP + Node.js + Rules</td><td>API Stripe/FCM/Email (13 scripts PHP), Cron J+5, Cloud Functions, <code>firestore.rules</code></td><td><code>https://openfood.fr/api/</code></td></tr>
-            <tr><td><code>openfood-landing</code></td><td>HTML / CSS / JS / PHP</td><td>Site vitrine, CGU, confidentialité, suppression compte, 3 endpoints médias OVH</td><td><code>https://openfood.fr/</code></td></tr>
+            <tr><td><code>openfood-models</code></td><td>Package Dart pur (<code>&gt;=3.0.0</code>)</td><td>25 fichiers de modèles métier &amp; helpers sans dépendance Firebase</td><td>Dépendance locale des 3 apps Flutter</td></tr>
+            <tr><td><code>openfood-mobile</code></td><td>Flutter Android / iOS</td><td>App unifiée Client / Restaurateur / Livreur (<code>1.0.6+44</code>)</td><td>Google Play (Production / Alpha / Internal) &amp; TestFlight</td></tr>
+            <tr><td><code>openfood-admin</code></td><td>Flutter Web</td><td>Console d’administration globale (18 onglets métiers + Documentation)</td><td><code>https://openfood.fr/admin/</code></td></tr>
+            <tr><td><code>openfood-restaurateur</code></td><td>Flutter Web</td><td>Espace partenaire restaurant (6 onglets)</td><td><code>https://openfood.fr/restaurateur/</code></td></tr>
+            <tr><td><code>openfood-backend</code></td><td>PHP 8+ / Node.js / Rules</td><td>18 scripts exécutables PHP + 3 helpers partagés + <code>firestore.rules</code> + Cloud Functions</td><td><code>https://openfood.fr/api/</code></td></tr>
+            <tr><td><code>openfood-landing</code></td><td>HTML / CSS / JS / PHP</td><td>Site vitrine, pages légales, suppression de compte, 3 endpoints médias OVH</td><td><code>https://openfood.fr/</code></td></tr>
           </tbody>
         </table>
       </div>
@@ -570,7 +588,7 @@
         <div class="mermaid-box">
           <div class="mermaid">
 flowchart TB
-  subgraph Clients["Surfaces Utilisateurs"]
+  subgraph Surfaces["Surfaces Utilisateurs"]
     Mob["App Mobile Flutter (Client / Livreur / Resto)"]
     Adm["Portail Admin Web (openfood.fr/admin)"]
     Res["Portail Restaurateur Web (openfood.fr/restaurateur)"]
@@ -578,26 +596,27 @@ flowchart TB
   end
 
   subgraph Shared["Package Partage"]
-    Models["openfood-models (MenuType, Order, InventorySync, FeeShare, Tax)"]
+    Mod["openfood-models (25 modeles & helpers Dart)"]
   end
 
   subgraph Firebase["Firebase Cloud"]
     Auth["Firebase Auth (JWT)"]
-    FS["Cloud Firestore (Temps reel)"]
+    FS["Cloud Firestore (Temps reel & RBAC)"]
     FCM["FCM HTTP v1 (Push App Fermee)"]
   end
 
   subgraph OVH["Hebergement OVH"]
-    API["API PHP (openfood.fr/api)"]
-    Cron["Cron J+5 (Transferts Restos)"]
-    Media["Stockage Medias OVH (upload / list / delete)"]
+    API["API PHP (18 scripts - openfood.fr/api)"]
+    Crons["3 Crons OVH (J+5, Brevo 02h, Rapports Lun 08h)"]
+    Media["Stockage Medias (upload / list / delete)"]
   end
 
-  Stripe["Stripe Connect Express (Charges & Transfers)"]
+  Stripe["Stripe Connect Express (Sequestre J+5)"]
+  Brevo["Brevo API v3 (CRM, Emails, SMS, PDF)"]
 
-  Mob --> Models
-  Adm --> Models
-  Res --> Models
+  Mob --> Mod
+  Adm --> Mod
+  Res --> Mod
 
   Mob --> Auth
   Adm --> Auth
@@ -610,79 +629,96 @@ flowchart TB
   Mob --> API
   Adm --> API
   Res --> API
-  Land --> Media
   Adm --> Media
+  Land --> Media
 
   API --> Stripe
+  API --> Brevo
   API --> FCM
   API --> FS
-  Cron --> API
+  Crons --> API
+  Crons --> Brevo
+  Crons --> Stripe
   FCM --> Mob
           </div>
         </div>
       </div>
     </section>
 
-    <!-- SECTION 2 -->
+    <!-- ================================================================ -->
+    <!-- SECTION 2 : DONNÉES, MODÈLES & RBAC                              -->
+    <!-- ================================================================ -->
     <section id="sec-2" class="doc-section">
       <div class="sec-head">
         <span class="sec-num">02</span>
-        <h2>Modèle de Données &amp; Base Firestore</h2>
+        <h2>Modèle de Données, <code>openfood-models</code> &amp; Sécurité RBAC</h2>
       </div>
 
       <div class="table-wrap searchable">
         <table>
           <thead>
-            <tr><th>Collection</th><th>Clés / Champs critiques</th><th>Producteur</th><th>Consommateur</th></tr>
+            <tr><th>Collection / Doc</th><th>Champs clés (réels)</th><th>Producteur</th><th>Consommateur</th></tr>
           </thead>
           <tbody>
-            <tr><td><code>users</code></td><td><code>role</code> (<code>admin</code>, <code>restaurant_owner</code>, <code>customer</code>, <code>livreur</code>), <code>restaurantId</code>, <code>stripeAccountId</code>, <code>fcmToken</code>, <code>isOnline</code>, <code>onlineSince</code>, <code>lastSeenAt</code>, <code>forceSignOutAt</code>, <code>recentSessions</code>, <code>appVersion</code>, <code>appBuildNumber</code>, <code>appPlatform</code></td><td>Mobile, Admin, Backend</td><td>Admin, Mobile, API PHP</td></tr>
-            <tr><td><code>restaurants</code></td><td><code>name</code>, <code>status</code>, <code>isDisabled</code>, <code>openingHours</code>, <code>categoryOrder</code>, <code>menuTypes[]</code> (<code>contentGroups</code>, <code>pricingMode</code>, <code>roundingMode</code>), <code>feeShareMode</code>, <code>platformCommissionPercent</code>, <code>platformCommissionFixed</code>, <code>stripeFeeMode</code>, <code>restaurantReceivesDeliveryFee</code>, <code>stripeAccountId</code></td><td>Admin, Resto</td><td>Mobile, API PHP</td></tr>
-            <tr><td><code>products</code></td><td><code>restaurantId</code>, <code>priceHT</code>, <code>vatRate</code>, <code>isAvailable</code>, <code>linkedInventoryItemId</code>, <code>modifierGroups[]</code>, <code>menuConfigs[]</code> (<code>customMenuPriceTTC</code>), <code>menuOnly</code>, <code>sortOrder</code></td><td>Admin, Resto</td><td>Mobile, Sync Inventaire</td></tr>
+            <tr><td><code>users</code></td><td><code>role</code> (<code>admin</code>, <code>restaurateur</code>, <code>client</code>, <code>livreur</code>), <code>restaurantId</code>, <code>stripeAccountId</code>, <code>fcmToken</code> / <code>fcmTokens[]</code>, <code>isOnline</code>, <code>onlineSince</code>, <code>lastSeenAt</code>, <code>forceSignOutAt</code>, <code>recentSessions[]</code>, <code>appVersion</code>, <code>appBuildNumber</code>, <code>referralCode</code>, <code>referredByUid</code>, <code>referredByCode</code></td><td>Mobile, Admin, API PHP</td><td>Admin, Mobile, API PHP</td></tr>
+            <tr><td><code>restaurants</code></td><td><code>name</code>, <code>status</code>, <code>isDisabled</code>, <code>openingHours</code>, <code>categoryOrder[]</code>, <code>menuTypes[]</code>, <code>stripeAccountId</code>, <code>feeShareMode</code>, <code>platformCommissionPercent</code>, <code>platformCommissionFixed</code>, <code>stripeFeeMode</code>, <code>restaurantReceivesDeliveryFee</code>, <code>planId</code>, <code>planName</code>, <code>planBadgeLabel</code>, <code>planBadgeColor</code>, <code>planDurationType</code>, <code>planExpiresAt</code>, <code>planFallback*</code>, <code>planHighlightPriority</code>, <code>planFeaturedInApp</code>, <code>planCommunication*</code></td><td>Admin, Resto (hors champs plan/frais)</td><td>Mobile, Admin, API PHP</td></tr>
+            <tr><td><code>restaurant_plans</code></td><td><code>name</code>, <code>badgeLabel</code>, <code>badgeColor</code>, <code>badgeIcon</code>, <code>subscriptionPrice</code>, <code>billingCycle</code>, <code>durationType</code>, <code>feeShareMode</code>, <code>platformCommissionPercent</code>, <code>platformCommissionFixed</code>, <code>stripeFeeMode</code>, <code>restaurantReceivesDeliveryFee</code>, <code>highlightPriority</code>, <code>featuredInApp</code>, <code>communicationLevel</code>, <code>communicationPostsPerMonth</code>, <code>communicationPushPerMonth</code>, <code>customPerks[]</code></td><td>Admin</td><td>Admin, Resto, Mobile</td></tr>
+            <tr><td><code>products</code></td><td><code>restaurantId</code>, <code>category</code>, <code>priceHT</code>, <code>vatRate</code>, <code>badgeText</code>, <code>badgeColorHex</code>, <code>badgeTextColorHex</code>, <code>isFeatured</code>, <code>featuredOrder</code>, <code>isAvailable</code>, <code>linkedInventoryItemId</code>, <code>modifierGroups[]</code>, <code>menuConfigs[]</code> (<code>customMenuPriceTTC</code>), <code>menuOnly</code>, <code>sortOrder</code></td><td>Admin, Resto</td><td>Mobile, Sync Inventaire</td></tr>
             <tr><td><code>inventory_items</code></td><td><code>restaurantId</code>, <code>name</code>, <code>isAvailable</code></td><td>Admin, Resto, Sync</td><td>Admin, Resto</td></tr>
-            <tr><td><code>orders</code></td><td><code>status</code> (0..4), <code>items[]</code>, <code>userId</code>, <code>restaurantId</code>, <code>driverId</code>, <code>livreurId</code>, <code>pickedUpAt</code>, <code>totalAmount</code>, <code>subtotalAmount</code>, <code>deliveryFee</code>, <code>managementFee</code>, <code>smallOrderFee</code>, <code>stripePaymentIntentId</code>, <code>promoCodeId</code>, <code>discountAmount</code>, <code>promoFundedBy</code>, <code>promoTarget</code>, <code>restaurantAmount</code>, <code>platformShareAmount</code>, <code>driverPayout</code>, <code>restaurantTransferStatus</code>, <code>driverTransferStatus</code>, <code>payoutHold</code>, <code>payoutHoldReason</code>, <code>refundedAmount</code>, <code>invoiceNumber</code>, <code>reassignmentCount</code>, <code>lastReassignedAt</code>, <code>lastReassignmentReason</code>, <code>lastReassignmentAfterPickup</code>, <code>reassignmentHistory[]</code></td><td>Mobile, Admin</td><td>Mobile, Admin, Resto, Cron</td></tr>
-            <tr><td><code>promo_codes</code></td><td><code>code</code>, <code>type</code>, <code>value</code>, <code>discountTarget</code>, <code>fundedBy</code>, <code>restrictedEmail</code>, <code>currentUses</code>, <code>maxUses</code>, <code>maxUsesPerUser</code>, <code>expirationDate</code>, <code>requiredRestaurantId</code>, <code>isActive</code></td><td>Admin</td><td>Mobile Checkout, Admin</td></tr>
-            <tr><td><code>carousels</code></td><td><code>title</code>, <code>actionType</code> (<code>open_product</code>, <code>open_promo_code</code>...), <code>actionPayload</code>, <code>gradientColorsHex</code>, <code>placement</code>, <code>targetRestaurantId</code>, <code>isActive</code></td><td>Admin</td><td>Mobile Explorer</td></tr>
-            <tr><td><code>categories</code></td><td><code>name</code>, <code>defaultVatRate</code>, <code>order</code>, <code>parentCategoryIds[]</code>, <code>icon</code></td><td>Admin</td><td>Mobile (Explorer), Admin, Resto</td></tr>
-            <tr><td><code>settings</code></td><td><code>delivery_pricing</code> (grille dynamique), <code>app_config</code> (versions app), <code>app_parent_categories</code> (catégories mères Explorer)</td><td>Admin</td><td>Mobile Home/Cart, Admin</td></tr>
-            <tr><td><code>analytics_events</code> + annexes</td><td><code>analytics_events</code> (télémétrie), <code>error_reports</code> (erreurs checkout mobile), <code>menu</code> / <code>inventory</code> (legacy/seed)</td><td>Mobile, Admin</td><td>Admin Statistiques</td></tr>
+            <tr><td><code>orders</code></td><td><code>status</code> (0..4), <code>items[]</code>, <code>userId</code>, <code>restaurantId</code>, <code>driverId</code>, <code>livreurId</code>, <code>pickedUpAt</code>, <code>deliveredAt</code>, <code>totalAmount</code>, <code>subtotalAmount</code>, <code>deliveryFee</code>, <code>managementFee</code>, <code>smallOrderFee</code>, <code>stripePaymentIntentId</code>, <code>promoCodeId</code>, <code>discountAmount</code>, <code>promoFundedBy</code>, <code>promoTarget</code>, <code>restaurantAmount</code>, <code>platformShareAmount</code>, <code>driverPayout</code>, <code>restaurantTransferStatus</code>, <code>driverTransferStatus</code>, <code>payoutHold</code>, <code>payoutHoldReason</code>, <code>refundedAmount</code>, <code>invoiceNumber</code>, <code>reassignmentCount</code>, <code>reassignmentHistory[]</code>, <code>clientRating</code>, <code>driverRating</code>, <code>reviewComment</code></td><td>Mobile, Admin, Backend</td><td>Mobile, Admin, Resto, Crons</td></tr>
+            <tr><td><code>promo_codes</code></td><td><code>code</code>, <code>type</code>, <code>value</code>, <code>discountTarget</code>, <code>fundedBy</code>, <code>restrictedEmail</code>, <code>batchId</code> (<code>referral</code> pour bons parrainage), <code>referralId</code>, <code>currentUses</code>, <code>maxUses</code>, <code>maxUsesPerUser</code>, <code>minAmount</code>, <code>expirationDate</code>, <code>requiredRestaurantId</code>, <code>isActive</code></td><td>Admin, API Parrainage</td><td>Mobile Checkout, Admin</td></tr>
+            <tr><td><code>referrals</code></td><td>ID = <code>refereeUid</code> ; <code>referrerUid</code>, <code>referrerEmail</code>, <code>referrerName</code>, <code>referralCode</code>, <code>refereeUid</code>, <code>refereeEmail</code>, <code>refereeName</code>, <code>status</code> (<code>pending</code> / <code>rewarded</code>), <code>qualifyingOrderId</code>, <code>qualifyingOrderAmount</code>, <code>minPurchaseAmount</code>, <code>rewardVoucherAmount</code>, <code>referrerPromoCodeId</code>, <code>referrerPromoCode</code>, <code>refereePromoCodeId</code>, <code>refereePromoCode</code>, <code>createdAt</code>, <code>rewardedAt</code></td><td>API Parrainage PHP</td><td>Admin, API Parrainage</td></tr>
+            <tr><td><code>carousels</code></td><td><code>title</code>, <code>actionType</code> (<code>open_product</code>, <code>open_promo_code</code>...), <code>actionPayload</code>, <code>gradientColorsHex</code>, <code>placement</code>, <code>targetRestaurantId</code>, <code>isActive</code></td><td>Admin</td><td>Mobile Accueil / Resto</td></tr>
+            <tr><td><code>categories</code></td><td><code>name</code>, <code>defaultVatRate</code>, <code>order</code>, <code>parentCategoryIds[]</code>, <code>icon</code></td><td>Admin</td><td>Mobile Explorer, Admin, Resto</td></tr>
+            <tr><td><code>settings/*</code></td><td><code>delivery_pricing</code> (grille dynamique), <code>app_config</code> (versions), <code>app_parent_categories</code> (catégories mères), <code>app_legal_documents</code> (CGU/CGV live), <code>referral_program</code> (seuils &amp; montants parrainage), <code>brevo_config</code> (état/sync), <code>cron_restaurant_transfers</code> (statut Cron J+5)</td><td>Admin, Crons</td><td>Mobile, Admin, API PHP</td></tr>
+            <tr><td><code>analytics_events</code> / annexes</td><td><code>analytics_events</code> (télémétrie app), <code>error_reports</code> (diagnostics checkout), <code>inventory</code> (legacy non utilisé par la synchro active)</td><td>Mobile, Admin</td><td>Admin Statistiques</td></tr>
           </tbody>
         </table>
       </div>
 
       <div class="diagram-card searchable">
         <div class="diagram-head">
-          <span class="diagram-title">Schéma 2 — Entité-Relation Firestore (ERD)</span>
+          <span class="diagram-title">Schéma 2 — Entité-Relation Firestore (ERD Complet)</span>
           <button class="btn-zoom" onclick="zoomDiagram(this)">Agrandir</button>
         </div>
         <div class="mermaid-box">
           <div class="mermaid">
 erDiagram
+  RESTAURANT_PLANS ||--o{ RESTAURANTS : "definit palier"
   RESTAURANTS ||--o{ PRODUCTS : "propose"
   RESTAURANTS ||--o{ INVENTORY_ITEMS : "gere stock"
   RESTAURANTS ||--o{ ORDERS : "recoit"
   USERS ||--o{ ORDERS : "commande"
   USERS ||--o{ ORDERS : "livre (driverId)"
+  USERS ||--o{ REFERRALS : "parraine (referrerUid)"
+  USERS ||--o| REFERRALS : "filleul (refereeUid)"
   INVENTORY_ITEMS ||--o{ PRODUCTS : "linkedInventoryItemId"
   PROMO_CODES ||--o{ ORDERS : "remise"
+  PROMO_CODES ||--o| REFERRALS : "bon recompense"
 
-  RESTAURANTS {
+  RESTAURANT_PLANS {
     string id PK
     string name
+    double subscriptionPrice
+    string durationType
+    double platformCommissionPercent
+  }
+  RESTAURANTS {
+    string id PK
+    string planId FK
     bool isDisabled
-    string status
     array menuTypes
     string stripeAccountId
+    timestamp planExpiresAt
   }
   PRODUCTS {
     string id PK
     string restaurantId FK
-    double priceHT
-    double vatRate
+    string badgeText
+    string badgeColorHex
+    bool isFeatured
+    bool menuOnly
     bool isAvailable
-    string linkedInventoryItemId FK
-    array modifierGroups
-    array menuConfigs
   }
   INVENTORY_ITEMS {
     string id PK
@@ -697,135 +733,187 @@ erDiagram
     string driverId FK
     int status
     string stripePaymentIntentId
-    double totalAmount
     string restaurantTransferStatus
     bool payoutHold
   }
   USERS {
     string uid PK
     string role
-    string email
+    string referralCode
+    string referredByUid
     bool isOnline
-    timestamp onlineSince
     timestamp forceSignOutAt
-    int appBuildNumber
-    string fcmToken
+  }
+  REFERRALS {
+    string id PK
+    string referrerUid FK
+    string refereeUid FK
+    string status
+    double qualifyingOrderAmount
+    string referrerPromoCode
   }
   PROMO_CODES {
     string id PK
     string code
-    string type
     string fundedBy
     string restrictedEmail
+    string batchId
     int currentUses
   }
           </div>
         </div>
       </div>
 
+      <div class="table-wrap searchable">
+        <table>
+          <thead>
+            <tr><th>Domaine</th><th>Fichiers <code>openfood-models/lib/src/</code> (25 fichiers)</th><th>Rôle métier principal</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>Catalogue &amp; Menus</strong></td><td><code>product_model.dart</code>, <code>menu_formula_model.dart</code>, <code>menu_order_helper.dart</code>, <code>category_model.dart</code>, <code>parent_category_model.dart</code>, <code>carousel_model.dart</code></td><td>Badges manuels + <code>ProductBadgeHelper.deduplicateProducts</code>, prix menus (<code>+€</code>/<code>+%</code>, <code>,49</code>/<code>,99</code>), <code>menuOnly</code>, tri catégories/plats, matching catégories mères.</td></tr>
+            <tr><td><strong>Inventaire</strong></td><td><code>inventory_item_model.dart</code>, <code>inventory_sync_helper.dart</code></td><td>Normalisation accents/ponctuation, auto-réparation IDs, matching direct produits, compteurs menus/plats, <code>menuTypeHasAvailableRequiredChoices</code>.</td></tr>
+            <tr><td><strong>Finance &amp; Paliers</strong></td><td><code>restaurant_plan_model.dart</code>, <code>restaurant_fee_share_helper.dart</code>, <code>tax_declaration_helper.dart</code>, <code>driver_payout_helper.dart</code>, <code>delivery_pricing_model.dart</code></td><td>Formules restaurants &amp; expiration auto, split 78/22 / <code>food_only</code> / <code>full_total</code>, TVA multi-taux + CSV UTF-8 BOM, part livreur, grille livraison.</td></tr>
+            <tr><td><strong>Commandes &amp; Ops</strong></td><td><code>order_model.dart</code>, <code>cart_item.dart</code>, <code>delivery_reassignment_helper.dart</code>, <code>opening_hours.dart</code>, <code>restaurant_model.dart</code>, <code>address_model.dart</code></td><td>Statuts 0..4, réaffectation avant/après pickup, calcul horaires/créneaux de nuit, adresses GPS.</td></tr>
+            <tr><td><strong>Utilisateurs, Growth &amp; Légal</strong></td><td><code>user_model.dart</code>, <code>app_user.dart</code>, <code>analytics_event.dart</code>, <code>promotion.dart</code>, <code>referral_model.dart</code>, <code>legal_documents_model.dart</code></td><td>Rôles &amp; sessions, promos (<code>restrictedEmail</code>, <code>fundedBy</code>), parrainage (<code>15 € / 2 €</code>), CGU/CGV dynamiques 4 onglets.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
       <div class="grid-2">
         <div class="card searchable">
-          <h3>Helpers Métier (<code>openfood-models</code>)</h3>
+          <h3>Règles Firestore (<code>openfood-backend/firestore.rules</code>)</h3>
           <ul class="compact">
-            <li><code>MenuTypeModel</code> : prix auto <code>+€</code> / <code>+%</code>, arrondis <code>,49</code> / <code>,99</code>, <code>computeMenuDeltaHT()</code>.</li>
-            <li><code>InventorySyncHelper</code> : normalisation noms, propagation <code>isAvailable</code> sur <code>menuTypes</code> &amp; <code>modifierGroups</code>.</li>
-            <li><code>RestaurantFeeShareHelper</code> : split 78% resto / 22% OpenFood, <code>food_only</code>, <code>custom</code>, frais Stripe.</li>
-            <li><code>TaxDeclarationHelper</code> : ventilation TVA multi-taux Martinique, CA3, micro-entreprise, exports CSV UTF-8.</li>
-            <li><code>DriverPayoutHelper</code> &amp; <code>OpeningHoursHelper</code> : calcul parts livreur, garde horaires d’ouverture.</li>
+            <li><strong>Helpers RBAC</strong> : <code>isAdmin()</code>, <code>isRestaurateur(restaurantId)</code>, <code>isLivreur()</code> (claims JWT + fallback doc <code>users/{uid}</code>).</li>
+            <li><strong>Restaurants &amp; Paliers</strong> : <code>restaurant_plans</code> lecture publique / écriture admin ; sur <code>restaurants</code>, les restaurateurs ne peuvent modifier aucun champ <code>plan*</code>, <code>feeShareMode</code>, <code>platformCommission*</code>, <code>stripeFeeMode</code> ou <code>restaurantReceivesDeliveryFee</code>.</li>
+            <li><strong>Parrainage &amp; Promos</strong> : <code>referrals</code> lisible uniquement par parrain, filleul ou admin (écriture serveur/admin) ; <code>promo_codes</code> autorise uniquement l’incrément unitaire <code>currentUses + 1</code> pour tout utilisateur authentifié.</li>
+            <li><strong>Paramètres &amp; Utilisateurs</strong> : <code>settings/*</code> lecture publique / écriture admin ; anti-escalade sur <code>users</code> (<code>role</code>, <code>isAdmin</code>, <code>customClaims</code> verrouillés).</li>
           </ul>
         </div>
         <div class="card searchable">
-          <h3>Sécurité &amp; RBAC (État réel code)</h3>
+          <h3>Sécurité API PHP OVH</h3>
           <ul class="compact">
-            <li><strong>Modèle RBAC cible</strong> (<code>openfood-backend/firestore.rules</code>) : <code>isAdmin()</code>, <code>isRestaurateur(restaurantId)</code>, <code>isLivreur()</code>, isolation <code>orders</code>, anti-escalade <code>users</code>.</li>
-            <li><strong>Règles déployées actuelles</strong> (<code>tools/deploy_firestore_rules.js</code>) : lecture publique catalogue, écritures protégées par <code>request.auth != null</code>.</li>
-            <li><strong>API PHP Admin OVH</strong> : contrôle strict JWT Firebase + rôle <code>admin</code> (<code>requireAdminAuth</code>) sur Connect, virements, litiges, suppression compte et Push livreurs.</li>
-            <li><strong>API Paiement &amp; Onboarding</strong> : lecture Firestore autoritative des comptes/commissions (<code>create_payment_intent.php</code>) et jeton signé <code>HMAC-SHA256</code> (<code>stripe_connect_start.php</code>).</li>
+            <li><strong>Vérification JWT Firebase</strong> : <code>requireAuthenticatedUser()</code> (validation auprès d’Identity Toolkit) et <code>requireAdminAuth()</code> (vérification stricte <code>role == 'admin'</code>).</li>
+            <li><strong>Stripe Connect Onboarding</strong> : jetons durables 14 jours signés <code>HMAC-SHA256</code> (<code>stripe_connect_start.php</code>).</li>
+            <li><strong>Crons protégés</strong> : garde <code>PHP_SAPI === 'cli'</code> ou CGI OVH sans <code>REMOTE_ADDR</code> / <code>REQUEST_METHOD</code> (retourne <code>HTTP 403</code> en appel web).</li>
+            <li><strong>Secrets isolés</strong> : clés Stripe, Brevo et Service Account Firebase chargées côté serveur uniquement (jamais exposées dans les dépôts front).</li>
           </ul>
         </div>
       </div>
     </section>
 
-    <!-- SECTION 3 -->
+    <!-- ================================================================ -->
+    <!-- SECTION 3 : SURFACES & 19 ONGLETS ADMIN                          -->
+    <!-- ================================================================ -->
     <section id="sec-3" class="doc-section">
       <div class="sec-head">
         <span class="sec-num">03</span>
-        <h2>Parcours Fonctionnels par Acteur</h2>
+        <h2>Parcours par Acteur &amp; Catalogue des 19 Onglets Admin</h2>
       </div>
 
-      <div class="grid-2">
+      <div class="grid-3">
         <div class="card searchable">
           <h3>Mobile Client <span class="badge b-em">openfood-mobile</span></h3>
           <ul class="compact">
-            <li><strong>Catalogue filtré</strong> : masque automatiquement les restaurants désactivés ou cachés ; bloque la commande hors horaires.</li>
-            <li><strong>Personnalisation &amp; Menus</strong> (<code>PersoModal</code>) : choix <em>Seul</em> ou formule <em>Menu</em> avec groupes inclus, supplément HT exact et options en rupture grisées.</li>
-            <li><strong>Panier &amp; Promos</strong> : livraison dynamique (<code>DeliveryPricingModel</code>), codes promo email unique (<code>restrictedEmail</code>), financement partagé/plateforme.</li>
-            <li><strong>Suivi &amp; Compte</strong> : notifications Push FCM même app fermée + suppression de compte RGPD.</li>
+            <li><strong>Accueil &amp; Explorer</strong> : carrousels, catégories mères dynamiques, filtres rapides, masquage restaurants désactivés.</li>
+            <li><strong>Horaires temps réel</strong> : <code>AppClockNotifier</code> rafraîchit ouvert/fermé à la minute (y compris créneaux de nuit).</li>
+            <li><strong>« À la une » &amp; Badges</strong> : 100 % manuels, zéro badge auto, déduplication seul/menu sur Accueil, Explorer et Restaurant.</li>
+            <li><strong><code>PersoModal</code> live</strong> : écoute temps réel Firestore des menus, grise/bloque toute formule dont un choix obligatoire est en rupture.</li>
+            <li><strong>Panier &amp; Compte</strong> : livraison dynamique, promos (email unique, livraison), Stripe / Apple Pay / Google Pay, avis post-livraison, <strong>Parrainage</strong>, <strong>CGU live</strong>, suppression RGPD.</li>
           </ul>
         </div>
 
         <div class="card searchable">
           <h3>Mobile Livreur <span class="badge b-bl">openfood-mobile</span></h3>
           <ul class="compact">
-            <li><strong>Statut en ligne</strong> : passage En ligne / Hors ligne enregistré avec <code>onlineSince</code>, heartbeat 60 s (<code>lastSeenAt</code>) et historique <code>recentSessions</code>.</li>
-            <li><strong>Courses</strong> : vue des commandes prêtes (<code>status == 1</code>), prise en charge (<code>status == 2</code>), livraison (<code>status == 3</code>) déclenchant le transfert Stripe.</li>
-            <li><strong>Contrôle Admin distant</strong> : écoute temps réel de <code>isOnline</code> et <code>forceSignOutAt</code> (déconnexion automatique Firebase Auth).</li>
-            <li><strong>Mises à jour</strong> : réception Push <code>eventType == app_update</code> ouvrant directement Play Store / App Store.</li>
+            <li><strong>Bascule de rôle live</strong> : passage <code>client</code> ↔ <code>livreur</code> sans redémarrer l’app (<code>AuthGate</code>).</li>
+            <li><strong>Présence &amp; Heartbeat</strong> : statut En ligne/Hors ligne, <code>onlineSince</code>, heartbeat 60 s (<code>lastSeenAt</code>), <code>recentSessions</code>.</li>
+            <li><strong>Carte optimisée</strong> : tuiles CartoDB Voyager / Dark CDN avec cache disque/mémoire (<code>CachedTileProvider</code>).</li>
+            <li><strong>Exécution course</strong> : prise en charge → pickup (<code>pickedUpAt</code>) → livraison (<code>status = 3</code> → virement Stripe + évaluation parrainage).</li>
+            <li><strong>Contrôle Admin distant</strong> : déconnexion forcée (<code>forceSignOutAt</code>), mise hors ligne et notification Push MAJ Store (<code>app_update</code>).</li>
           </ul>
         </div>
 
         <div class="card searchable">
-          <h3>Portail Restaurateur <span class="badge b-am">openfood.fr/restaurateur/</span></h3>
+          <h3>Portail Restaurateur <span class="badge b-am">6 onglets</span></h3>
           <ul class="compact">
-            <li><strong>Vue d’ensemble &amp; Commandes en direct</strong> : acceptation/avancement des commandes + bip sonore Web Audio réglable (volume &amp; durée) + alerte navigateur.</li>
-            <li><strong>Menu &amp; Options</strong> : types de menus (<code>MenuTypesManagerDialog</code>), options, ordre d’affichage, prix réel manuel par produit, option <em>Menu uniquement</em> (désactivation du « Seul à la carte »).</li>
-            <li><strong>Disponibilité (Stock)</strong> : recherche, filtres stock/rupture, compteur menus impactés, bouton <em>Synchroniser Menus &amp; Plats</em>.</li>
-            <li><strong>Infos Restaurant &amp; Taxes</strong> : horaires d’ouverture, TVA, assistant <em>Taxes &amp; Déclarations</em> &amp; exports CSV.</li>
-          </ul>
-        </div>
-
-        <div class="card searchable">
-          <h3>Portail Admin (14 Onglets + Docs) <span class="badge b-em">openfood.fr/admin/</span></h3>
-          <ul class="compact">
-            <li><strong>Opérations Live</strong> : Commandes Live (+ réaffectation livraison avant récupération ou bouton rouge critique après prise en charge avec motif obligatoire), Statistiques, Logistique carte, Suivi Livreurs (en ligne, historique, déconnexion forcée, réaffectation de course active, Push MAJ / SMS / WhatsApp).</li>
-            <li><strong>Partenaires &amp; Catalogue</strong> : Restaurants (désactivation, suppression sécurisée si 0 vente, Stripe Express), Inventaire Global, Catégories, Bannières, Photos OVH.</li>
-            <li><strong>Finance &amp; Marketing</strong> : Tarifs Livraison, Paiements Livreurs, Taxes &amp; Fiscalité (litiges/gels J+5), Utilisateurs, Codes Promo (+ historique).</li>
-            <li><strong>Documentation</strong> : centre documentaire fonctionnel/technique intégré avec schémas zoomables et export PDF.</li>
+            <li><strong>Vue d’ensemble</strong> : KPI du restaurant + badge visuel de sa formule/palier actif.</li>
+            <li><strong>Commandes Live</strong> : acceptation, temps de préparation, bip sonore Web Audio réglable (volume &amp; durée) + alerte navigateur.</li>
+            <li><strong>Infos Restaurant</strong> : coordonnées, horaires, statut, réseaux sociaux.</li>
+            <li><strong>Menu &amp; Plats</strong> : types de menus, <code>menuOnly</code>, prix réel manuel, badges manuels (texte + couleur), étoile « À la une », filtres rapides.</li>
+            <li><strong>Inventaire (2 vues)</strong> : <em>Options &amp; Menus</em> + <em>Plats de la carte</em> synchronisés.</li>
+            <li><strong>Taxes &amp; Fiscalité</strong> : récapitulatif TVA &amp; exports CSV comptables.</li>
           </ul>
         </div>
       </div>
+
+      <div class="table-wrap searchable">
+        <table>
+          <thead>
+            <tr><th>#</th><th>Onglet Admin (<code>main_dashboard.dart</code>)</th><th>Rôle fonctionnel</th><th>Collections / API clés</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>1</td><td><strong>Commandes Live</strong></td><td>Suivi temps réel, filtres, réaffectation avant/après pickup (motif obligatoire), statut Cron J+5</td><td><code>orders</code>, <code>manage_order_dispute.php</code>, <code>process_restaurant_transfers.php</code></td></tr>
+            <tr><td>2</td><td><strong>Statistiques</strong></td><td>Graphiques CA, volumes, top plats/restaurants, métriques opérationnelles</td><td><code>orders</code>, <code>analytics_events</code></td></tr>
+            <tr><td>3</td><td><strong>Restaurants</strong></td><td>Création/édition, désactivation, suppression si 0 vente, onboarding Stripe Express, affectation de palier</td><td><code>restaurants</code>, <code>stripe_connect.php</code></td></tr>
+            <tr><td>4</td><td><strong>Formules &amp; Paliers</strong></td><td>CRUD complet des offres restaurants (commission %, fixe, abonnement, durée infinie/date limite, fallback, com’)</td><td><code>restaurant_plans</code>, <code>restaurants</code></td></tr>
+            <tr><td>5</td><td><strong>Inventaire</strong></td><td>Gestion stock multi-restaurants à 2 vues (<em>Options &amp; Menus</em> | <em>Plats</em>) + synchro globale &amp; fusion doublons</td><td><code>inventory_items</code>, <code>products</code>, <code>restaurants</code></td></tr>
+            <tr><td>6</td><td><strong>Logistique</strong></td><td>Carte temps réel restaurants, commandes actives et livreurs</td><td><code>orders</code>, <code>restaurants</code>, <code>users</code></td></tr>
+            <tr><td>7</td><td><strong>Suivi Livreurs</strong></td><td>Présence live, depuis quand, historique sessions, déconnexion forcée, réaffectation, Push MAJ / SMS / WhatsApp</td><td><code>users</code>, <code>send_driver_notification.php</code></td></tr>
+            <tr><td>8</td><td><strong>Tarifs Livraison</strong></td><td>Grille kilométrique dynamique, frais petite commande, frais de service</td><td><code>settings/delivery_pricing</code></td></tr>
+            <tr><td>9</td><td><strong>Livreurs &amp; Paiements</strong></td><td>Soldes dus et virements Stripe Connect manuels / unitaires aux livreurs</td><td><code>orders</code>, <code>pay_driver_stripe.php</code></td></tr>
+            <tr><td>10</td><td><strong>Taxes &amp; Fiscalité</strong></td><td>Assistant TVA multi-territoires, exports CSV UTF-8 BOM, gestion litiges/gels J+5</td><td><code>orders</code>, <code>manage_order_dispute.php</code></td></tr>
+            <tr><td>11</td><td><strong>Utilisateurs</strong></td><td>Gestion rôles, création comptes, versions app, suppression définitive Auth + Firestore</td><td><code>users</code>, <code>delete_user_account.php</code></td></tr>
+            <tr><td>12</td><td><strong>Codes Promo</strong></td><td>Création remises (%, €, livraison, email unique, financeur, quota), historique d’usage</td><td><code>promo_codes</code>, <code>orders</code></td></tr>
+            <tr><td>13</td><td><strong>Parrainage</strong></td><td>Paramétrage seuils/bons (défaut 15 € / 2 €), déclencheur, plafond, KPIs &amp; suivi en temps réel</td><td><code>settings/referral_program</code>, <code>referrals</code></td></tr>
+            <tr><td>14</td><td><strong>Bannières Accueil</strong></td><td>Carrousels Accueil/Restaurant avec actions profondes (<code>open_product</code>, <code>open_promo_code</code>...)</td><td><code>carousels</code></td></tr>
+            <tr><td>15</td><td><strong>Catégories</strong></td><td>Catégories plats (TVA défaut, ordre) + affectation aux catégories mères Explorer</td><td><code>categories</code>, <code>settings/app_parent_categories</code></td></tr>
+            <tr><td>16</td><td><strong>Bibliothèque Photo</strong></td><td>Upload, prévisualisation et suppression d’images hébergées sur OVH</td><td><code>upload.php</code>, <code>list_media.php</code>, <code>delete_media.php</code></td></tr>
+            <tr><td>17</td><td><strong>Brevo (Emails &amp; CRM)</strong></td><td>Saisie clé API Brevo, test email/SMS, crédits, synchro CRM manuelle &amp; état crons</td><td><code>brevo_admin.php</code>, <code>settings/brevo_config</code></td></tr>
+            <tr><td>18</td><td><strong>CGU &amp; Mentions</strong></td><td>Éditeur complet des 4 onglets légaux publiés en temps réel dans l’app mobile</td><td><code>settings/app_legal_documents</code></td></tr>
+            <tr><td>19</td><td><strong>Documentation</strong></td><td>Présent portail documentaire intégré (iframe versionnée, 9 schémas zoomables, export PDF)</td><td><code>docs/index.html?v=...</code></td></tr>
+          </tbody>
+        </table>
+      </div>
     </section>
 
-    <!-- SECTION 4 -->
+    <!-- ================================================================ -->
+    <!-- SECTION 4 : COMMANDES, STRIPE, PALIERS & FISCALITÉ               -->
+    <!-- ================================================================ -->
     <section id="sec-4" class="doc-section">
       <div class="sec-head">
         <span class="sec-num">04</span>
-        <h2>Flux Critiques &amp; Moteurs Métier</h2>
+        <h2>Commandes, Paiement Stripe J+5, Paliers &amp; Fiscalité</h2>
       </div>
 
       <div class="diagram-card searchable">
         <div class="diagram-head">
-          <span class="diagram-title">Schéma 3 — Cycle de Vie d’une Commande</span>
+          <span class="diagram-title">Schéma 3 — Cycle de Vie Commande &amp; Réaffectation Livreur</span>
           <button class="btn-zoom" onclick="zoomDiagram(this)">Agrandir</button>
         </div>
         <div class="mermaid-box">
           <div class="mermaid">
 stateDiagram-v2
-  [*] --> EnAttente : "status 0 - Paiement Stripe"
-  EnAttente --> Preparation : "status 1 - Acceptee Resto"
-  EnAttente --> Annulee : "status 4 - Refus ou Annulation"
-  Preparation --> EnLivraison : "status 2 - Recuperee Livreur"
-  Preparation --> Annulee : "status 4 - Remboursement"
-  EnLivraison --> Livree : "status 3 - Remise Client"
+  [*] --> EnAttente : "status 0 (Empreinte Stripe)"
+  EnAttente --> Preparation : "status 1 (Acceptee Resto + Capture)"
+  EnAttente --> Annulee : "status 4 (Refus / Annulation)"
+  Preparation --> Prete : "status 2 (Prete / En cours)"
+  Preparation --> Annulee : "status 4 (Remboursement)"
+  Prete --> ReaffectationAvant : "Admin (avant pickup - retour pool ou direct)"
+  ReaffectationAvant --> Prete : "Nouveau livreur assigne"
+  Prete --> Recuperee : "pickedUpAt renseigne"
+  Recuperee --> ReaffectationCritique : "Admin bouton rouge (motif obligatoire)"
+  ReaffectationCritique --> Recuperee : "Historise dans reassignmentHistory"
+  Recuperee --> Livree : "status 3 (Remise Client)"
   Livree --> TransfertLivreur : "Immediat Stripe Connect"
-  Livree --> TransfertRestoJ5 : "J+5 Cron sauf Litige"
+  Livree --> SequestreJ0 : "Isolation Express manual"
+  SequestreJ0 --> TransfertRestoJ5 : "Cron J+5 sauf payoutHold"
           </div>
         </div>
       </div>
 
       <div class="diagram-card searchable">
         <div class="diagram-head">
-          <span class="diagram-title">Schéma 4 — Paiement &amp; Ventilation Stripe Connect (Separate Charges &amp; Transfers)</span>
+          <span class="diagram-title">Schéma 4 — Paiement, Séquestre Express Manual &amp; Cron J+5 (Alternative 1)</span>
           <button class="btn-zoom" onclick="zoomDiagram(this)">Agrandir</button>
         </div>
         <div class="mermaid-box">
@@ -833,156 +921,300 @@ stateDiagram-v2
 sequenceDiagram
   participant C as Client Mobile
   participant API as API PHP OVH
-  participant ST as Stripe Connect
+  participant ST as Stripe Connect Express
   participant L as Livreur
-  participant CR as Cron J+5
+  participant CR as Cron Quotidien J+5
+  participant M as Admin Mail
 
   C->>API: POST create_payment_intent.php
+  API->>API: Lit Firestore (compte Connect + regle palier effective)
   API->>ST: PaymentIntent (transfer_group = orderId)
   ST-->>C: client_secret
-  C->>ST: Confirmation Carte / Apple Pay / Google Pay
-  C->>API: Creation commande status 0/1 + email facture
-
-  L->>API: Livraison terminee (status 3) -> transfer_order_driver.php
+  C->>ST: Autorisation (Carte / Apple Pay / Google Pay)
+  L->>API: status = 3 -> transfer_order_driver.php
   API->>ST: Transfer part livreur vers acct_driver
-
-  CR->>API: Cron quotidien cron_restaurant_transfers.php
-  API->>API: Controle delai J+5 et absence de litige
-  API->>ST: Transfer net restaurant vers acct_resto
+  CR->>ST: J+0 Verify payout schedule = manual (Express)
+  CR->>ST: J+0 Escrow Transfer vers acct_resto (bloque en wallet)
+  CR->>CR: Controle delai J+5 + absence payoutHold / litige
+  CR->>ST: J+5 Payout manuel libere vers IBAN restaurant
+  CR->>M: Email recapitulatif des operations quotidiennes
           </div>
         </div>
       </div>
 
       <div class="grid-3">
         <div class="card searchable">
+          <h3>Formules &amp; Paliers Restaurants</h3>
+          <ul class="compact">
+            <li><strong>Entièrement modulables</strong> : <code>restaurant_plans</code> administrable en CRUD (badge couleur/icône, prix, cycle mensuel/annuel).</li>
+            <li><strong>Durée</strong> : <code>infinite</code> ou <code>until_date</code> (date limite). À expiration, <code>resolveEffectiveRestaurantFeeRule()</code> bascule automatiquement sur la règle <code>fallback</code> et coupe le boost.</li>
+            <li><strong>Communication</strong> : niveaux, posts/mois et push/mois à titre <strong>indicatif</strong> ; les commissions &amp; frais sont appliqués automatiquement.</li>
+            <li><strong>Sécurité</strong> : badge visible côté Resto &amp; Admin ; champs verrouillés dans <code>firestore.rules</code>.</li>
+          </ul>
+        </div>
+        <div class="card searchable">
           <h3>Ventilation Financière</h3>
           <ul class="compact">
-            <li>Défaut (<code>openfood_default</code>) : <code>78%</code> panier resto, <code>22%</code> OpenFood.</li>
-            <li>Modes alternatifs : <code>food_only</code>, <code>custom</code> (% + fixe), <code>full_total</code>.</li>
-            <li>Frais Stripe EEE (<code>1,5 % + 0,25 €</code>) : plateforme, <code>split_50</code> ou restaurant.</li>
-            <li>Promo : <code>shared</code>, <code>openfood</code>, <code>restaurant</code> ou <code>delivery_fee</code>.</li>
+            <li><strong>Modes</strong> : <code>commission</code> (% + fixe), <code>food_only</code> (100 % nourriture), <code>full_total</code> (total).</li>
+            <li><strong>Frais Stripe EEE</strong> (<code>1,5 % + 0,25 €</code>) : à charge plateforme, <code>split_50</code> ou restaurant.</li>
+            <li><strong>Financement Promo</strong> : <code>shared</code>, <code>openfood</code>, <code>restaurant</code> ou <code>delivery_fee</code> (toujours forcé en <code>openfood</code>).</li>
+            <li><strong>Bons parrainage</strong> : toujours émis en <code>fundedBy: 'openfood'</code> (aucun impact négatif sur le restaurateur).</li>
           </ul>
         </div>
         <div class="card searchable">
-          <h3>Tarification Menus</h3>
+          <h3>Fiscalité &amp; TVA</h3>
           <ul class="compact">
-            <li>Formule auto : base <code>+€</code> ou base <code>+%</code>.</li>
-            <li>Arrondi psychologique : aucun, <code>,49</code>, <code>,99</code> ou plus proche <code>,49 / ,99</code>.</li>
-            <li>Plancher garanti : jamais inférieur au prix seul si supplément &ge; 0.</li>
-            <li>Surcharge manuelle : prix réel TTC prioritaire par produit.</li>
+            <li><strong>Territoires</strong> : DROM Martinique/Guadeloupe/Réunion (<code>2,1 % / 8,5 %</code>), Métropole (<code>10 % / 20 %</code>), Guyane/Mayotte (<code>0 %</code>).</li>
+            <li><strong>Proratisation promo</strong> : ventilée proportionnellement sur chaque tranche TVA.</li>
+            <li><strong>Régimes</strong> : réel assujetti TVA, franchise en base (Art. 293 B CGI), micro-entreprise.</li>
+            <li><strong>Exports</strong> : CSV UTF-8 BOM (séparateur <code>;</code>, virgule décimale Excel FR).</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="callout warn searchable">
+        <strong>Alternative 1 Stripe (virements manuels) :</strong> les comptes Express déjà utilisés en mode automatique ne pouvant pas tous être basculés globalement sans impact, l’API vérifie / configure le planning <code>manual</code> (via <code>accounts_v1</code> puis fallback <code>balance_settings</code>) et isole les fonds J+0 en séquestre avant libération à J+5 par <code>cron_restaurant_transfers.php</code> (sauf <code>payoutHold</code>).
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- SECTION 5 : CATALOGUE, MENUS, BADGES & INVENTAIRE                -->
+    <!-- ================================================================ -->
+    <section id="sec-5" class="doc-section">
+      <div class="sec-head">
+        <span class="sec-num">05</span>
+        <h2>Catalogue, Menus, Badges Manuels &amp; Moteur d’Inventaire</h2>
+      </div>
+
+      <div class="grid-2">
+        <div class="card searchable">
+          <h3>Badges 100 % Manuels &amp; « À la une »</h3>
+          <ul class="compact">
+            <li><strong>Zéro badge automatique</strong> : <code>isSponsored</code>, <code>tonFavori</code>, <code>peopleOrdered</code> et <code>tag</code> ne sont plus affichés automatiquement.</li>
+            <li><strong>Badge configurable</strong> : texte libre (24 car. max, vide = masqué) + 8 pastilles couleur + calcul auto contraste texte clair/sombre (<code>useDarkTextForHex</code>).</li>
+            <li><strong>Conservation garantie</strong> : préservé lors de la sauvegarde des types de menus (<code>p.copyWith(...)</code>) et de la duplication de plat.</li>
+            <li><strong>« À la une » 100 % manuel</strong> : étoile 1 clic sur chaque plat (Admin/Resto). Sur mobile, remplace les anciens blocs auto (<em>Vous allez aimer</em> / <em>Bestsellers</em>) et se <strong>masque totalement</strong> si aucun plat n’est coché.</li>
+            <li><strong>Déduplication</strong> : <code>ProductBadgeHelper.deduplicateProducts()</code> fusionne les doublons seul / menu d’un même restaurant sur Accueil, Explorer et Restaurant.</li>
           </ul>
         </div>
         <div class="card searchable">
-          <h3>Fiscalité &amp; TVA (<code>TaxDeclarationHelper</code>)</h3>
+          <h3>Types de Menus, Catégories Mères &amp; Horaires</h3>
           <ul class="compact">
-            <li>Territoires : DROM Martinique/Guadeloupe/Réunion (<code>2,1 % / 8,5 %</code>), Métropole (<code>10 % / 20 %</code>), Guyane/Mayotte (<code>0 %</code>).</li>
-            <li>Proratisation automatique des remises promo sur chaque tranche TVA.</li>
-            <li>Régimes : <code>reelAssujettiTva</code>, <code>franchiseBaseTva</code> (Art. 293 B CGI — 0 %), micro-entreprise.</li>
-            <li>Exports CSV comptables UTF-8 BOM (séparateur <code>;</code>).</li>
+            <li><strong>Tarification menus</strong> : choix par restaurant (<code>+€</code> ou <code>+%</code>), arrondi psychologique (<code>,49</code> / <code>,99</code>), prix manuel TTC prioritaire par produit.</li>
+            <li><strong>Option <code>menuOnly</code></strong> : désactive « Seul (à la carte) » ; le produit apparaît directement en format menu dans l’app.</li>
+            <li><strong>Catégories mères Explorer</strong> : liaison entre <code>categories.parentCategoryIds[]</code> et <code>settings/app_parent_categories</code> pour un filtrage cohérent site + mobile.</li>
+            <li><strong>Horaires temps réel</strong> : <code>AppClockNotifier</code> + <code>OpeningHoursHelper.getStatus()</code> mettent à jour ouvert/fermé à la minute exacte et gèrent les créneaux de nuit (<code>overnight</code>).</li>
           </ul>
         </div>
       </div>
 
       <div class="diagram-card searchable">
         <div class="diagram-head">
-          <span class="diagram-title">Schéma 5 — Moteur de Synchronisation Inventaire (Menus + Plats + Mobile)</span>
+          <span class="diagram-title">Schéma 5 — Moteur d’Inventaire Bidirectionnel (2 Vues + Temps Réel Mobile)</span>
           <button class="btn-zoom" onclick="zoomDiagram(this)">Agrandir</button>
         </div>
         <div class="mermaid-box">
           <div class="mermaid">
 flowchart LR
-  UI["Switch Stock (Admin ou Resto)"] --> SVC["InventorySyncService.setItemAvailability"]
-  SVC --> INV["inventory_items/{id}.isAvailable"]
-  SVC --> HELPER["InventorySyncHelper (Match ID ou Nom normalise)"]
-  HELPER --> RESTO["restaurants/{id}.menuTypes.contentGroups"]
-  HELPER --> PROD["products/{id}.modifierGroups & isAvailable"]
-  RESTO --> MOB["PersoModal Client (Grise / Bloque ruptures en direct)"]
-  PROD --> MOB
+  V1["Vue 1 : Options & Menus (inventory_items)"] --> SVC["InventorySyncService (setItemAvailability / setProductAvailability)"]
+  V2["Vue 2 : Plats de la carte (products)"] --> SVC
+  SVC --> H["InventorySyncHelper (Norm. accents/ponctuation + auto-repair ID)"]
+  H --> INV["inventory_items (Fusion doublons a la synchro)"]
+  H --> MT["restaurants.menuTypes.contentGroups"]
+  H --> PROD["products.modifierGroups & isAvailable"]
+  MT --> PM["PersoModal Mobile (Stream snapshots live)"]
+  PROD --> PM
+  PM --> BLK["Grise choix epuises & bloque formule Rupture"]
           </div>
         </div>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- SECTION 6 : PARRAINAGE, BREVO CRM & CGU DYNAMIQUES               -->
+    <!-- ================================================================ -->
+    <section id="sec-6" class="doc-section">
+      <div class="sec-head">
+        <span class="sec-num">06</span>
+        <h2>Growth : Parrainage, Brevo CRM &amp; CGU Dynamiques</h2>
       </div>
 
       <div class="diagram-card searchable">
         <div class="diagram-head">
-          <span class="diagram-title">Schéma 6 — Notifications Temps Réel (Web Bip &amp; Mobile App Fermée)</span>
+          <span class="diagram-title">Schéma 6 — Flux Parrainage Client-à-Client (Anti-Fraude &amp; Idempotent)</span>
           <button class="btn-zoom" onclick="zoomDiagram(this)">Agrandir</button>
         </div>
         <div class="mermaid-box">
           <div class="mermaid">
 sequenceDiagram
-  participant EV as Evenement Firestore (Commande / Admin)
-  participant WEB as Portails Web (Admin / Resto)
-  participant PHP as API Push FCM v1 (OVH)
-  participant FCM as Firebase Cloud Messaging
-  participant MOB as App Mobile (App fermee ou ouverte)
+  participant P as Parrain (App)
+  participant F as Filleul (Inscription / Profil)
+  participant API as referral_api.php (OVH)
+  participant FS as Firestore
+  participant FCM as Push FCM
 
-  EV-->>WEB: Snapshot stream nouvelles commandes / statuts
-  WEB->>WEB: Web Audio API (bip volume + duree) & Notification Browser
-
-  EV->>PHP: POST send_order_notification.php ou send_driver_notification.php
-  PHP->>FCM: Message FCM HTTP v1 (token utilisateur + payload)
-  FCM-->>MOB: Notification reveil OS (client ou livreur)
-  MOB->>MOB: Ouverture suivi commande ou popup MAJ Store
+  P->>API: POST get_summary (genere code OF-XXXXXXX)
+  API->>FS: Sauve users.referralCode
+  F->>API: POST apply_code (code parrain)
+  API->>API: Anti-fraude (0 cmd non annulee, UID/email/tel distincts)
+  API->>FS: Cree referrals/{refereeUid} (status = pending)
+  F->>FS: Commande >= seuil (defaut 15,00 EUR)
+  API->>API: Hook auto (livraison status=3 ou acceptation)
+  API->>FS: Upsert idempotent promo_codes/ref_{uid}_referrer (2,00 EUR OpenFood)
+  API->>FS: MAJ referrals/{refereeUid} (status = rewarded)
+  API->>FCM: Push parrain (bon PARRAIN-XXXXXX disponible)
+  P->>FS: Applique le bon au panier en 1 clic
           </div>
         </div>
-      </div>
-    </section>
-
-    <!-- SECTION 5 -->
-    <section id="sec-5" class="doc-section">
-      <div class="sec-head">
-        <span class="sec-num">05</span>
-        <h2>Référence API Backend (<code>https://openfood.fr/api/</code>)</h2>
-      </div>
-
-      <div class="table-wrap searchable">
-        <table>
-          <thead>
-            <tr><th>Endpoint / Script</th><th>Méthode</th><th>Auth / Rôle</th><th>Responsabilité</th></tr>
-          </thead>
-          <tbody>
-            <tr><td><code>create_payment_intent.php</code></td><td><span class="badge b-em">POST</span> (+GET)</td><td>Sans JWT (lookup Firestore serveur)</td><td>Crée un PaymentIntent Stripe avec <code>transfer_group</code>, compte Connect &amp; partage de frais relus en base.</td></tr>
-            <tr><td><code>manage_payment_intent.php</code></td><td><span class="badge b-em">POST</span></td><td>Sans JWT</td><td>Capture ou annule un PaymentIntent Stripe existant.</td></tr>
-            <tr><td><code>stripe_connect.php</code></td><td><span class="badge b-em">POST</span> (+GET)</td><td>Admin JWT (<code>requireAdminAuth</code>)</td><td>Gestion comptes Stripe Connect Express et vérification statut KYC.</td></tr>
-            <tr><td><code>stripe_connect_start.php</code></td><td><span class="badge b-bl">GET ?t=...</span></td><td>Jeton signé <code>HMAC-SHA256</code></td><td>Vérifie le jeton, génère un Account Link Stripe frais et redirige vers onboarding (retour <code>stripe-connect-return.html</code>).</td></tr>
-            <tr><td><code>transfer_order_driver.php</code></td><td><span class="badge b-em">POST</span> (+GET)</td><td>JWT Firebase (<code>requireAuthenticatedUser</code>)</td><td>Exécute le virement Stripe Connect vers le livreur au passage <code>status == 3</code> (contrôle rôle livreur/admin).</td></tr>
-            <tr><td><code>pay_driver_stripe.php</code></td><td><span class="badge b-em">POST</span> (+GET)</td><td>Admin JWT (<code>requireAdminAuth</code>)</td><td>Virement manuel groupé ou unitaire vers le compte Stripe du livreur.</td></tr>
-            <tr><td><code>process_restaurant_transfers.php</code></td><td><span class="badge b-em">POST</span> (+GET)</td><td>Admin JWT (<code>requireAdminAuth</code>) / CLI</td><td>Traite les virements restaurants éligibles (J+5 et sans <code>payoutHold</code>).</td></tr>
-            <tr><td><code>cron_restaurant_transfers.php</code></td><td><span class="badge b-am">CLI Cron</span></td><td>Serveur OVH (CLI)</td><td>Tâche planifiée quotidienne appelant <code>process_restaurant_transfers.php</code>.</td></tr>
-            <tr><td><code>manage_order_dispute.php</code></td><td><span class="badge b-em">POST</span> (+GET)</td><td>Admin JWT (<code>requireAdminAuth</code>)</td><td>Gel J+5 (<code>payoutHold</code>), résolution litige, remboursement Stripe / reversal.</td></tr>
-            <tr><td><code>send_order_email.php</code></td><td><span class="badge b-em">POST</span> (+GET)</td><td>JWT Firebase (<code>requireAuthenticatedUser</code>)</td><td>Envoi email confirmation &amp; facture détaillée (<code>invoiceNumber</code>) client / restaurant.</td></tr>
-            <tr><td><code>send_order_notification.php</code></td><td><span class="badge b-em">POST</span> (+GET)</td><td>JWT Firebase (<code>requireAuthenticatedUser</code>)</td><td>Push FCM HTTP v1 : <code>order_created</code>, <code>status_changed</code>, <code>driver_assigned</code>, <code>order_picked_up</code>.</td></tr>
-            <tr><td><code>send_driver_notification.php</code></td><td><span class="badge b-em">POST</span> (+GET)</td><td>Admin JWT (vérification rôle admin)</td><td>Push FCM HTTP v1 livreurs : <code>app_update</code>, <code>force_offline</code>, <code>custom_message</code>, <code>delivery_reassigned_away</code>, <code>delivery_assigned</code>, <code>delivery_available</code>.</td></tr>
-            <tr><td><code>delete_user_account.php</code></td><td><span class="badge b-rd">POST</span> (+GET)</td><td>Admin JWT (<code>requireAdminAuth</code>)</td><td>Suppression compte Firebase Auth + nettoyage Firestore.</td></tr>
-            <tr><td><code>upload.php / list_media.php / delete_media.php</code></td><td><span class="badge b-bl">POST/GET/DELETE</span></td><td>CORS ouvert (MIME / 15 Mo / <code>/uploads/</code>)</td><td>3 endpoints (<code>openfood-landing/api/</code>) pour hébergement, listing et suppression d’images OVH.</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- SECTION 6 -->
-    <section id="sec-6" class="doc-section">
-      <div class="sec-head">
-        <span class="sec-num">06</span>
-        <h2>Déploiement, CI/CD, Tests &amp; Runbook</h2>
       </div>
 
       <div class="diagram-card searchable">
         <div class="diagram-head">
-          <span class="diagram-title">Schéma 7 — Chaîne de Compilation &amp; Publication</span>
+          <span class="diagram-title">Schéma 7 — Intégration Brevo API v3 (Événements, Sync &amp; Rapports)</span>
           <button class="btn-zoom" onclick="zoomDiagram(this)">Agrandir</button>
         </div>
         <div class="mermaid-box">
           <div class="mermaid">
 flowchart LR
-  MOD["1. openfood-models (dart analyze & push main)"] --> TEST["2. openfood-mobile (flutter test - 53/53)"]
-  TEST --> WEB["3a. Web Admin & Resto (flutter build web --base-href)"]
-  WEB --> FTP["OVH FTP (deploy_admin_to_ovh.py & deploy_restaurateur_to_ovh.py)"]
-  MOD --> API["3b. Backend PHP (deploy_stripe_api_to_ovh.py)"]
-  TEST --> AAB["3c. Android AAB (flutter build appbundle -> playstore_publish.js)"]
-  TEST --> IOS["3d. iOS IPA (codemagic.yaml ios-release -> ios_publish.js -> TestFlight)"]
+  ADM["Admin BrevoTab (Saisie cle API)"] --> BAPI["brevo_admin.php"]
+  MOB["App Mobile (Ouverture / Avis)"] --> BEVT["brevo_client_events.php"]
+  ORD["Commandes / Emails / Statuts"] --> BH[" _brevo_helpers.php"]
+  C1["Cron 02h00 (cron_brevo_daily_sync.php)"] --> BH
+  C2["Cron Lun 08h00 (cron_brevo_weekly_reports.php)"] --> BH
+  BAPI --> BREVO["Brevo v3 (Contacts, Listes, Emails, SMS)"]
+  BEVT --> BREVO
+  BH --> BREVO
+  C2 --> PDF["Factures hebdo PDF A4 + Recaps Livreurs"]
           </div>
         </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card searchable">
+          <h3>Données &amp; Événements Envoyés à Brevo</h3>
+          <ul class="compact">
+            <li><strong>Contacts &amp; Attributs</strong> : identité, e-mail, téléphone, rôle, date de naissance / âge calculé dynamiquement, métriques commandes 7j/30j, badges livreurs.</li>
+            <li><strong>Événements temps réel</strong> : <code>order_placed</code>, <code>order_completed</code> (avec <code>points_earned</code>, <code>delivery_duration</code>, note), <code>order_cancelled</code> (raison &amp; étape), <code>promo_used</code>, <code>app_opened</code> (plateforme &amp; session), <code>review_submitted</code> (note 1–5).</li>
+            <li><strong>Transactionnel</strong> : e-mails de confirmation / factures, tests admin, SMS transactionnels livreurs/clients.</li>
+            <li><strong>Résilience</strong> : file de reprise automatique exécutée par le cron nocturne de 02h00.</li>
+          </ul>
+        </div>
+        <div class="card searchable">
+          <h3>CGU &amp; Mentions Légales Dynamiques</h3>
+          <ul class="compact">
+            <li><strong>Source unique</strong> : document Firestore <code>settings/app_legal_documents</code> (<code>LegalDocumentsConfig</code>).</li>
+            <li><strong>4 onglets éditables en Admin</strong> : <em>CGU / CGV</em>, <em>Remboursements</em>, <em>Abonnements Win</em> (formules, prix, période, couleur, badge « Populaire ») et <em>Mentions &amp; RGPD</em>.</li>
+            <li><strong>Fonctionnalités éditeur</strong> : ajout/suppression/réordonnancement des articles, mode encadré d’avertissement rouge, champ version, indicateur modifications non publiées, réinitialisation par défaut.</li>
+            <li><strong>App Mobile</strong> : <code>LegalViewerScreen</code> écoute en temps réel (repli fluide sur défauts) et conserve la carte d’attribution <em>Cooking Data (EIRL)</em>.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- SECTION 7 : NOTIFICATIONS & API BACKEND                          -->
+    <!-- ================================================================ -->
+    <section id="sec-7" class="doc-section">
+      <div class="sec-head">
+        <span class="sec-num">07</span>
+        <h2>Notifications Temps Réel &amp; Référence API Backend</h2>
+      </div>
+
+      <div class="diagram-card searchable">
+        <div class="diagram-head">
+          <span class="diagram-title">Schéma 8 — Chaîne de Notifications (Web Bip + Push FCM App Fermée)</span>
+          <button class="btn-zoom" onclick="zoomDiagram(this)">Agrandir</button>
+        </div>
+        <div class="mermaid-box">
+          <div class="mermaid">
+sequenceDiagram
+  participant EV as Evenement (Commande / Statut / Parrainage)
+  participant WEB as Portails Web (Admin / Resto)
+  participant PHP as API Push OVH (FCM v1)
+  participant FCM as Firebase Cloud Messaging
+  participant MOB as App Mobile (Ouverte ou Fermee)
+
+  EV-->>WEB: Snapshot stream Firestore temps reel
+  WEB->>WEB: Web Audio API (bip volume + duree) & Notification Browser
+  EV->>PHP: send_order_notification / send_driver_notification / referral_api
+  PHP->>FCM: Message HTTP v1 priorite HIGH (Android & APNs)
+  FCM-->>MOB: Notification systeme OS (reveil app fermee)
+  MOB->>MOB: Ouverture suivi commande, bon parrainage ou popup MAJ Store
+          </div>
+        </div>
+      </div>
+
+      <div class="table-wrap searchable">
+        <table>
+          <thead>
+            <tr><th>Script / Endpoint (<code>openfood.fr/api/</code>)</th><th>Méthode</th><th>Authentification</th><th>Responsabilité</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>create_payment_intent.php</code></td><td><span class="badge b-em">POST</span> (+GET)</td><td>Lookup Firestore serveur</td><td>Crée un PaymentIntent Stripe avec <code>transfer_group</code>, compte Connect et règle de palier effective.</td></tr>
+            <tr><td><code>manage_payment_intent.php</code></td><td><span class="badge b-em">POST</span></td><td>Server endpoint</td><td>Capture ou annule un PaymentIntent Stripe existant.</td></tr>
+            <tr><td><code>stripe_connect.php</code></td><td><span class="badge b-em">POST</span> (+GET)</td><td><code>requireAdminAuth</code></td><td>Gestion des comptes Stripe Connect Express et statut KYC.</td></tr>
+            <tr><td><code>stripe_connect_start.php</code></td><td><span class="badge b-bl">GET ?t=...</span></td><td>Jeton signé <code>HMAC-SHA256</code></td><td>Génère un Account Link Stripe frais (14 j) et redirige vers l’onboarding.</td></tr>
+            <tr><td><code>transfer_order_driver.php</code></td><td><span class="badge b-em">POST</span> (+GET)</td><td><code>requireAuthenticatedUser</code></td><td>Transfert Stripe Connect immédiat vers le livreur au passage <code>status == 3</code>.</td></tr>
+            <tr><td><code>pay_driver_stripe.php</code></td><td><span class="badge b-em">POST</span> (+GET)</td><td><code>requireAdminAuth</code></td><td>Virement Stripe manuel unitaire ou groupé aux livreurs.</td></tr>
+            <tr><td><code>process_restaurant_transfers.php</code></td><td><span class="badge b-em">POST</span> (+GET)</td><td><code>requireAdminAuth</code> / CLI</td><td>Isolation séquestre J+0 + libération J+5 restaurants (sauf <code>payoutHold</code>) + e-mail rapport quotidien.</td></tr>
+            <tr><td><code>cron_restaurant_transfers.php</code></td><td><span class="badge b-am">CLI Cron</span></td><td>Guard CLI / CGI OVH</td><td>Cron quotidien exécutant le cycle séquestre J+0 &amp; versement J+5.</td></tr>
+            <tr><td><code>manage_order_dispute.php</code></td><td><span class="badge b-em">POST</span> (+GET)</td><td><code>requireAdminAuth</code></td><td>Gel J+5 (<code>payoutHold</code>), résolution litige, remboursement Stripe / reversal.</td></tr>
+            <tr><td><code>send_order_email.php</code></td><td><span class="badge b-em">POST</span> (+GET)</td><td><code>requireAuthenticatedUser</code></td><td>E-mails confirmation &amp; facture détaillée + events Brevo + hook évaluation parrainage.</td></tr>
+            <tr><td><code>send_order_notification.php</code></td><td><span class="badge b-em">POST</span> (+GET)</td><td><code>requireAuthenticatedUser</code></td><td>Push FCM v1 (<code>order_created</code>, <code>status_changed</code>, <code>driver_assigned</code>, <code>order_picked_up</code>) + event Brevo annulation + hook parrainage.</td></tr>
+            <tr><td><code>send_driver_notification.php</code></td><td><span class="badge b-em">POST</span> (+GET)</td><td>Admin JWT</td><td>Push FCM livreurs (<code>app_update</code>, <code>force_offline</code>, <code>custom_message</code>, réaffectation).</td></tr>
+            <tr><td><code>brevo_admin.php</code></td><td><span class="badge b-em">POST</span> (+GET)</td><td><code>requireAdminAuth</code></td><td>Configuration clé API Brevo, état/crédits, test email/SMS, synchro CRM manuelle.</td></tr>
+            <tr><td><code>brevo_client_events.php</code></td><td><span class="badge b-em">POST</span> (+GET)</td><td><code>requireAuthenticatedUser</code></td><td>Événements <code>app_opened</code> et <code>submit_review</code> (note 1–5 restaurant &amp; livreur + moyennes).</td></tr>
+            <tr><td><code>cron_brevo_daily_sync.php</code></td><td><span class="badge b-am">CLI Cron</span></td><td>Guard CLI / CGI OVH</td><td>Cron nocturne 02h00 : synchro CRM Brevo, âge dynamique, métriques 7j/30j, reprise queue.</td></tr>
+            <tr><td><code>cron_brevo_weekly_reports.php</code></td><td><span class="badge b-am">CLI Cron</span></td><td>Guard CLI / CGI OVH</td><td>Cron lundi 08h00 : factures hebdo PDF A4 restaurants + récaps &amp; badges livreurs.</td></tr>
+            <tr><td><code>referral_api.php</code></td><td><span class="badge b-em">POST</span> (+GET)</td><td><code>requireAuthenticatedUser</code></td><td>Actions <code>get_summary</code>, <code>apply_code</code> (anti-fraude) et <code>evaluate_order</code> (idempotent).</td></tr>
+            <tr><td><code>delete_user_account.php</code></td><td><span class="badge b-rd">POST</span> (+GET)</td><td><code>requireAdminAuth</code></td><td>Suppression définitive compte Firebase Auth + nettoyage Firestore.</td></tr>
+            <tr><td><code>upload.php</code> / <code>list_media.php</code> / <code>delete_media.php</code></td><td><span class="badge b-bl">POST/GET/DEL</span></td><td>CORS ouvert (MIME / 15 Mo)</td><td>3 endpoints médias (<code>openfood-landing/api/</code>) pour l’hébergement d’images OVH.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout searchable">
+        <strong>Helpers internes partagés (<code>openfood-backend/ovh_api/</code>) :</strong> <code>_stripe_helpers.php</code> (Auth JWT, Firestore REST, FCM v1, split autoritatif, séquestre), <code>_brevo_helpers.php</code> (client API Brevo v3, file d’attente, PDF), <code>_referral_helpers.php</code> (codes uniques, anti-fraude, bons idempotents).
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- SECTION 8 : CI/CD, CRONS, TESTS & RUNBOOK                        -->
+    <!-- ================================================================ -->
+    <section id="sec-8" class="doc-section">
+      <div class="sec-head">
+        <span class="sec-num">08</span>
+        <h2>CI/CD, Crons OVH, Tests &amp; Runbook d’Exploitation</h2>
+      </div>
+
+      <div class="diagram-card searchable">
+        <div class="diagram-head">
+          <span class="diagram-title">Schéma 9 — Chaîne de Compilation, Tests &amp; Déploiement</span>
+          <button class="btn-zoom" onclick="zoomDiagram(this)">Agrandir</button>
+        </div>
+        <div class="mermaid-box">
+          <div class="mermaid">
+flowchart LR
+  MOD["1. openfood-models (25 fichiers)"] --> TEST["2. flutter test (71 mobile + 15 admin = 86)"]
+  TEST --> WEB["3a. Web Builds (/admin/ & /restaurateur/)"]
+  WEB --> OVH["OVH FTP (Admin, Resto, 21 PHP)"]
+  MOD --> RULES["3b. firestore.rules (Firebase Deploy)"]
+  TEST --> AAB["3c. Android AAB (Google Play Prod/Alpha/Internal)"]
+  TEST --> IOS["3d. iOS IPA (Codemagic ios-release -> TestFlight)"]
+          </div>
+        </div>
+      </div>
+
+      <div class="table-wrap searchable">
+        <table>
+          <thead>
+            <tr><th>Tâche Cron OVH Mutualisé</th><th>Chemin script</th><th>Planification</th><th>Effet principal</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>cron_restaurant_transfers.php</code></td><td><code>www/api/cron_restaurant_transfers.php</code></td><td>Quotidien</td><td>Séquestre J+0 (mode manual), versements J+5 éligibles, e-mail de rapport quotidien.</td></tr>
+            <tr><td><code>cron_brevo_daily_sync.php</code></td><td><code>www/api/cron_brevo_daily_sync.php</code></td><td>Tous les jours à 02h00</td><td>Synchronisation CRM Brevo, calcul âge dynamique, métriques 7j/30j, badges livreurs, retry queue.</td></tr>
+            <tr><td><code>cron_brevo_weekly_reports.php</code></td><td><code>www/api/cron_brevo_weekly_reports.php</code></td><td>Lundi à 08h00</td><td>Envoi factures hebdo PDF A4 restaurants (&ge; 1 cmd livrée) + récaps &amp; badges livreurs (email + Push).</td></tr>
+          </tbody>
+        </table>
       </div>
 
       <div class="grid-2">
@@ -992,21 +1224,31 @@ flowchart LR
             <li><strong>Admin Web</strong> : <code>flutter build web --release --base-href /admin/</code> &rarr; <code>python tools/deploy_admin_to_ovh.py</code></li>
             <li><strong>Resto Web</strong> : <code>flutter build web --release --base-href /restaurateur/</code> &rarr; <code>python tools/deploy_restaurateur_to_ovh.py</code></li>
             <li><strong>API PHP OVH</strong> : <code>python tools/deploy_stripe_api_to_ovh.py</code></li>
-            <li><strong>Android Play Store</strong> : <code>flutter build appbundle --release</code> &rarr; <code>node tools/playstore_publish.js --track internal --status completed</code></li>
-            <li><strong>iOS TestFlight</strong> : <code>node tools/ios_publish.js --start --workflow ios-release --branch main</code> (suivi via <code>--status &lt;id&gt;</code>)</li>
             <li><strong>Règles Firestore</strong> : <code>node tools/deploy_firestore_rules.js</code></li>
+            <li><strong>Android Play Store</strong> : <code>flutter build appbundle --release</code> &rarr; <code>node tools/playstore_publish.js</code></li>
+            <li><strong>iOS TestFlight</strong> : <code>node tools/ios_publish.js --start --workflow ios-release --branch main</code></li>
           </ul>
         </div>
         <div class="card searchable">
-          <h3>Runbook Incidents Fréquents</h3>
+          <h3>Couverture de Tests Locale (86/86)</h3>
           <ul class="compact">
-            <li><strong>Page blanche Admin / Resto</strong> : vérifier <code>&lt;base href="/admin/"&gt;</code> ou <code>/restaurateur/</code> (refusé automatiquement par les scripts Python si absent).</li>
-            <li><strong>Ancienne version en cache</strong> : incrémenter le paramètre <code>?v=...</code> sur <code>flutter_bootstrap.js</code> dans <code>web/index.html</code>.</li>
-            <li><strong>Bip sonore muet sur navigateur</strong> : l’utilisateur doit cliquer une fois sur la page ou sur <em>Activer le bip</em> (politique autoplay navigateur).</li>
-            <li><strong>Option menu non grisée en rupture</strong> : cliquer sur <em>Synchroniser Menus &amp; Plats</em> dans l’onglet Inventaire pour lier les IDs manquants.</li>
-            <li><strong>Build iOS en file <code>waiting</code></strong> : normal sur runner macOS partagé Codemagic (~15–25 min de queue puis ~18 min de build).</li>
+            <li><strong><code>openfood-mobile</code> (71 tests)</strong> : TVA/fiscalité, split Stripe &amp; promos, horaires temps réel + <code>overnight</code>, menus &amp; <code>menuOnly</code>, inventaire (accents, stale ID, disponibilité menu), badges manuels &amp; déduplication, <code>AuthGate</code> bascule rôle, tuiles carte optimisées, <code>LegalViewerScreen</code> dynamique, <code>ReferralScreen</code>.</li>
+            <li><strong><code>openfood-admin</code> (15 tests)</strong> : <code>RestaurantPlanModel</code> &amp; expiration fallback (8), <code>LegalDocumentsConfig</code> (3), <code>ReferralConfigModel</code> / bons (3), smoke test (1).</li>
           </ul>
         </div>
+      </div>
+
+      <div class="card searchable">
+        <h3>Runbook Incidents Fréquents</h3>
+        <ul class="compact">
+          <li><strong>Page blanche Admin / Resto</strong> : vérifier <code>&lt;base href="/admin/"&gt;</code> ou <code>/restaurateur/</code> (contrôlé automatiquement avant upload FTP).</li>
+          <li><strong>Ancienne version ou doc en cache</strong> : incrémenter <code>?v=...</code> dans <code>web/index.html</code> (<code>flutter_bootstrap.js</code>) et <code>documentation_tab.dart</code> (<code>_docsRelativeUrl</code>).</li>
+          <li><strong>Bip sonore muet sur navigateur</strong> : l’utilisateur doit interagir une fois avec la page ou cliquer sur <em>Activer le bip</em> (politique autoplay navigateur).</li>
+          <li><strong>Option menu non grisée en rupture</strong> : cliquer sur <em>Synchroniser Menus &amp; Plats</em> dans l’onglet Inventaire pour réparer les liens et fusionner les doublons.</li>
+          <li><strong>Virement restaurant J+5 bloqué</strong> : vérifier <code>payoutHold</code>, l’existence d’un litige/remboursement, et l’état KYC du compte Stripe Connect dans <em>Commandes Live</em>.</li>
+          <li><strong>Bon parrainage non émis</strong> : vérifier que le programme est actif (<em>Admin &gt; Parrainage</em>), que le filleul n’avait aucune commande antérieure non annulée, que la commande atteint le seuil minimum et que le statut correspond au déclencheur configuré (<em>livraison</em> par défaut).</li>
+          <li><strong>Build iOS en statut <code>waiting</code></strong> : normal sur runner macOS Codemagic partagé (~15–25 min de file d’attente puis ~18 min de compilation).</li>
+        </ul>
       </div>
     </section>
   </main>
@@ -1067,6 +1309,7 @@ flowchart LR
     const q = document.getElementById('searchInput').value.trim().toLowerCase();
     const sections = document.querySelectorAll('section.doc-section');
     let visibleSections = 0;
+    let totalMatches = 0;
 
     sections.forEach(sec => {
       const blocks = sec.querySelectorAll('.searchable');
@@ -1082,12 +1325,17 @@ flowchart LR
       blocks.forEach(b => {
         const match = titleHit || b.innerText.toLowerCase().includes(q);
         b.classList.toggle('hidden-search', !match);
-        if (match) secMatches++;
+        if (match) {
+          secMatches++;
+          totalMatches++;
+        }
       });
       sec.classList.toggle('hidden-search', secMatches === 0);
       if (secMatches > 0) visibleSections++;
     });
 
+    const countEl = document.getElementById('searchCount');
+    countEl.textContent = q ? (totalMatches + ' bloc(s) trouvé(s) dans ' + visibleSections + ' chapitre(s)') : '';
     document.getElementById('emptySearch').style.display = visibleSections === 0 ? 'block' : 'none';
   }
 
