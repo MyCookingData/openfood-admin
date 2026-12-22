@@ -128,12 +128,43 @@ class _CarouselTabState extends State<CarouselTab> {
                   itemCount: carousels.length,
                   itemBuilder: (context, index) {
                     final carousel = carousels[index];
+                    final status = carousel.scheduleStatus();
+                    final dateRangeLabel = carousel.formattedDateRangeFr();
+                    final Color borderColor;
+                    switch (status) {
+                      case CarouselScheduleStatus.active:
+                        borderColor = AppTheme.emeraldGreen.withValues(alpha: 0.5);
+                        break;
+                      case CarouselScheduleStatus.scheduled:
+                        borderColor = Colors.lightBlueAccent.withValues(alpha: 0.65);
+                        break;
+                      case CarouselScheduleStatus.expired:
+                        borderColor = Colors.orangeAccent.withValues(alpha: 0.65);
+                        break;
+                      case CarouselScheduleStatus.inactive:
+                        borderColor = Colors.redAccent.withValues(alpha: 0.5);
+                        break;
+                    }
+
+                    Widget buildStatusBadge(String label, Color color) {
+                      return Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: color.withValues(alpha: 0.85),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          label,
+                          style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                        ),
+                      );
+                    }
 
                     return Card(
                       key: ValueKey(carousel.id),
                       color: AppTheme.lighterDarkBackground,
                       margin: const EdgeInsets.only(bottom: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: carousel.isActive ? AppTheme.emeraldGreen.withValues(alpha: 0.5) : Colors.redAccent.withValues(alpha: 0.5))),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: borderColor)),
                       child: Container(
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(12),
@@ -158,29 +189,22 @@ class _CarouselTabState extends State<CarouselTab> {
                                   carousel.emoji,
                                   style: const TextStyle(fontSize: 40),
                                 ),
-                          title: Row(
+                          title: Wrap(
+                            spacing: 8,
+                            runSpacing: 6,
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
                               Text(carousel.title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18, shadows: [Shadow(color: Colors.black, blurRadius: 4)])),
-                              const SizedBox(width: 8),
-                              if (!carousel.isActive)
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                  decoration: BoxDecoration(
-                                    color: Colors.redAccent.withValues(alpha: 0.8),
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: const Text('Inactif', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
-                                ),
+                              if (status == CarouselScheduleStatus.inactive)
+                                buildStatusBadge('Inactif', Colors.redAccent)
+                              else if (status == CarouselScheduleStatus.scheduled)
+                                buildStatusBadge('Programmé', Colors.lightBlueAccent.shade700)
+                              else if (status == CarouselScheduleStatus.expired)
+                                buildStatusBadge('Expiré', Colors.orange.shade800)
+                              else if (dateRangeLabel != null)
+                                buildStatusBadge('En cours', AppTheme.emeraldGreen),
                               if (carousel.isSponsored)
-                                Container(
-                                  margin: const EdgeInsets.only(left: 8),
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                  decoration: BoxDecoration(
-                                    color: Colors.amber.withValues(alpha: 0.8),
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: const Text('Sponsorisé', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
-                                ),
+                                buildStatusBadge('Sponsorisé', Colors.amber),
                             ],
                           ),
                           subtitle: Padding(
@@ -192,6 +216,27 @@ class _CarouselTabState extends State<CarouselTab> {
                                   carousel.subtitle,
                                   style: const TextStyle(color: Colors.white, shadows: [Shadow(color: Colors.black, blurRadius: 4)]),
                                 ),
+                                if (dateRangeLabel != null) ...[
+                                  const SizedBox(height: 4),
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(Icons.date_range, size: 14, color: Colors.white70),
+                                      const SizedBox(width: 4),
+                                      Flexible(
+                                        child: Text(
+                                          dateRangeLabel,
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                            shadows: [Shadow(color: Colors.black, blurRadius: 4)],
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
                                 const SizedBox(height: 4),
                                 Text('Action: ${carousel.actionType.name} ${carousel.actionPayload != null ? '(${carousel.actionPayload})' : ''}', style: const TextStyle(color: Colors.white70, fontSize: 12, shadows: [Shadow(color: Colors.black, blurRadius: 4)])),
                               ],

@@ -49,6 +49,8 @@ class _CarouselDialogState extends State<CarouselDialog> with SingleTickerProvid
   bool _isActive = true;
   int _sortOrder = 0;
   
+  DateTime? _validDateStart;
+  DateTime? _validDateEnd;
   TimeOfDay? _validTimeStart;
   TimeOfDay? _validTimeEnd;
   List<int> _validDaysOfWeek = [];
@@ -127,6 +129,9 @@ class _CarouselDialogState extends State<CarouselDialog> with SingleTickerProvid
       _isActive = c.isActive;
       _sortOrder = c.sortOrder;
 
+      _validDateStart = c.validDateStart;
+      _validDateEnd = c.validDateEnd;
+
       if (c.validTimeStart != null) {
         final parts = c.validTimeStart!.split(':');
         _validTimeStart = TimeOfDay(hour: int.parse(parts[0]), minute: int.parse(parts[1]));
@@ -173,7 +178,21 @@ class _CarouselDialogState extends State<CarouselDialog> with SingleTickerProvid
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
-    
+    if (_validDateStart != null &&
+        _validDateEnd != null &&
+        _validDateEnd!.isBefore(_validDateStart!)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'La date de fin doit être postérieure ou égale à la date de début.',
+            style: TextStyle(color: Colors.white),
+          ),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+      return;
+    }
+
     setState(() => _isLoading = true);
     
     try {
@@ -213,6 +232,8 @@ class _CarouselDialogState extends State<CarouselDialog> with SingleTickerProvid
         isSponsored: _isSponsored,
         isActive: _isActive,
         sortOrder: _sortOrder,
+        validDateStart: _validDateStart,
+        validDateEnd: _validDateEnd,
         validDaysOfWeek: _validDaysOfWeek.isEmpty ? null : _validDaysOfWeek,
         validTimeStart: timeStartStr,
         validTimeEnd: timeEndStr,
@@ -651,8 +672,110 @@ class _CarouselDialogState extends State<CarouselDialog> with SingleTickerProvid
     );
   }
 
+  Widget _buildPickerField({
+    required String label,
+    required String? valueText,
+    required IconData icon,
+    required VoidCallback onTap,
+    required VoidCallback? onClear,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: InputDecorator(
+        decoration: _inputDeco(label).copyWith(
+          suffixIcon: onClear != null
+              ? IconButton(
+                  icon: const Icon(Icons.clear, color: Colors.white54),
+                  tooltip: 'Effacer',
+                  onPressed: onClear,
+                )
+              : Icon(icon, color: Colors.white54),
+        ),
+        child: Text(
+          valueText ?? 'Non défini',
+          style: TextStyle(
+            color: valueText != null ? Colors.white : Colors.white38,
+            fontSize: 14,
+          ),
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+    );
+  }
+
+  String? _formatSelectedDateRangePreview() {
+    if (_validDateStart == null && _validDateEnd == null) return null;
+    if (_validDateStart != null && _validDateEnd != null) {
+      if (_validDateStart == _validDateEnd) {
+        return 'Le ${CarouselModel.formatCalendarDateFr(_validDateStart!)}';
+      }
+      return 'Du ${CarouselModel.formatCalendarDateFr(_validDateStart!)} au ${CarouselModel.formatCalendarDateFr(_validDateEnd!)} (inclus)';
+    }
+    if (_validDateStart != null) {
+      return 'À partir du ${CarouselModel.formatCalendarDateFr(_validDateStart!)}';
+    }
+    return 'Jusqu\'au ${CarouselModel.formatCalendarDateFr(_validDateEnd!)} (inclus)';
+  }
+
+  Future<void> _pickDateRange() async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final initialStart = _validDateStart ?? today;
+    final initialEnd = (_validDateEnd != null && !_validDateEnd!.isBefore(initialStart))
+        ? _validDateEnd!
+        : initialStart;
+
+    final range = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2024, 1, 1),
+      lastDate: DateTime(2100, 12, 31),
+      initialDateRange: DateTimeRange(start: initialStart, end: initialEnd),
+      helpText: 'Sélectionner la période d\'affichage',
+      saveText: 'Appliquer',
+      cancelText: 'Annuler',
+    );
+    if (range != null && mounted) {
+      setState(() {
+        _validDateStart = DateTime(range.start.year, range.start.month, range.start.day);
+        _validDateEnd = DateTime(range.end.year, range.end.month, range.end.day);
+      });
+    }
+  }
+
+  Future<void> _pickSingleDate({required bool isStart}) async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final initial = isStart
+        ? (_validDateStart ?? _validDateEnd ?? today)
+        : (_validDateEnd ?? _validDateStart ?? today);
+
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(2024, 1, 1),
+      lastDate: DateTime(2100, 12, 31),
+      helpText: isStart ? 'Date de début (incluse)' : 'Date de fin (incluse)',
+    );
+    if (picked != null && mounted) {
+      final normalized = DateTime(picked.year, picked.month, picked.day);
+      setState(() {
+        if (isStart) {
+          _validDateStart = normalized;
+        } else {
+          _validDateEnd = normalized;
+        }
+      });
+    }
+  }
+
   // ==== TAB: CIBLAGE ====
   Widget _buildTargetingTab() {
+    final hasInvalidDateRange = _validDateStart != null &&
+        _validDateEnd != null &&
+        _validDateEnd!.isBefore(_validDateStart!);
+    final dateRangeSummary = _formatSelectedDateRangePreview();
+
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -679,41 +802,151 @@ class _CarouselDialogState extends State<CarouselDialog> with SingleTickerProvid
           contentPadding: EdgeInsets.zero,
         ),
         const Divider(color: Colors.white24, height: 32),
+        const Text("Période d'affichage (Dates de validité)", style: TextStyle(color: AppTheme.emeraldGreen, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 6),
+        const Text(
+          "Optionnel : limitez l'affichage à une période précise (dates incluses, ex. du 22/06/2027 au 26/06/2027). Laissez vide pour un affichage permanent.",
+          style: TextStyle(color: Colors.white60, fontSize: 12),
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 10,
+          runSpacing: 8,
+          children: [
+            OutlinedButton.icon(
+              onPressed: _pickDateRange,
+              icon: const Icon(Icons.date_range, size: 18),
+              label: const Text('Choisir une plage de dates'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppTheme.emeraldGreen,
+                side: const BorderSide(color: AppTheme.emeraldGreen),
+              ),
+            ),
+            if (_validDateStart != null || _validDateEnd != null)
+              TextButton.icon(
+                onPressed: () => setState(() {
+                  _validDateStart = null;
+                  _validDateEnd = null;
+                }),
+                icon: const Icon(Icons.clear, size: 16),
+                label: const Text('Effacer les dates'),
+                style: TextButton.styleFrom(foregroundColor: Colors.white70),
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: _buildPickerField(
+                label: 'Date de début (incluse)',
+                valueText: _validDateStart != null
+                    ? CarouselModel.formatCalendarDateFr(_validDateStart!)
+                    : null,
+                icon: Icons.calendar_today,
+                onTap: () => _pickSingleDate(isStart: true),
+                onClear: _validDateStart != null
+                    ? () => setState(() => _validDateStart = null)
+                    : null,
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: _buildPickerField(
+                label: 'Date de fin (incluse)',
+                valueText: _validDateEnd != null
+                    ? CarouselModel.formatCalendarDateFr(_validDateEnd!)
+                    : null,
+                icon: Icons.event,
+                onTap: () => _pickSingleDate(isStart: false),
+                onClear: _validDateEnd != null
+                    ? () => setState(() => _validDateEnd = null)
+                    : null,
+              ),
+            ),
+          ],
+        ),
+        if (hasInvalidDateRange) ...[
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: Colors.redAccent.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: Colors.redAccent.withValues(alpha: 0.6)),
+            ),
+            child: const Row(
+              children: [
+                Icon(Icons.error_outline, color: Colors.redAccent, size: 18),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'La date de fin doit être postérieure ou égale à la date de début.',
+                    style: TextStyle(color: Colors.redAccent, fontSize: 12, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ] else if (dateRangeSummary != null) ...[
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: AppTheme.emeraldGreen.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: AppTheme.emeraldGreen.withValues(alpha: 0.45)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.schedule, color: AppTheme.emeraldGreen, size: 16),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Affichage programmé : $dateRangeSummary',
+                    style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        const Divider(color: Colors.white24, height: 32),
         const Text('Ciblage Horaire', style: TextStyle(color: AppTheme.emeraldGreen, fontWeight: FontWeight.bold)),
         const SizedBox(height: 16),
         Row(
           children: [
             Expanded(
-              child: GestureDetector(
+              child: _buildPickerField(
+                label: 'Heure début',
+                valueText: _validTimeStart != null
+                    ? '${_validTimeStart!.hour.toString().padLeft(2, '0')}:${_validTimeStart!.minute.toString().padLeft(2, '0')}'
+                    : null,
+                icon: Icons.access_time,
                 onTap: () async {
                   final time = await showTimePicker(context: context, initialTime: _validTimeStart ?? const TimeOfDay(hour: 0, minute: 0));
-                  if (time != null) setState(() => _validTimeStart = time);
+                  if (time != null && mounted) setState(() => _validTimeStart = time);
                 },
-                child: AbsorbPointer(
-                  child: TextFormField(
-                    style: const TextStyle(color: Colors.white),
-                    decoration: _inputDeco(_validTimeStart == null ? 'Heure début' : '${_validTimeStart!.hour.toString().padLeft(2, '0')}:${_validTimeStart!.minute.toString().padLeft(2, '0')}').copyWith(
-                      suffixIcon: _validTimeStart != null ? IconButton(icon: const Icon(Icons.clear, color: Colors.white54), onPressed: () => setState(() => _validTimeStart = null)) : const Icon(Icons.access_time, color: Colors.white54),
-                    ),
-                  ),
-                ),
+                onClear: _validTimeStart != null
+                    ? () => setState(() => _validTimeStart = null)
+                    : null,
               ),
             ),
             const SizedBox(width: 16),
             Expanded(
-              child: GestureDetector(
+              child: _buildPickerField(
+                label: 'Heure fin',
+                valueText: _validTimeEnd != null
+                    ? '${_validTimeEnd!.hour.toString().padLeft(2, '0')}:${_validTimeEnd!.minute.toString().padLeft(2, '0')}'
+                    : null,
+                icon: Icons.access_time,
                 onTap: () async {
                   final time = await showTimePicker(context: context, initialTime: _validTimeEnd ?? const TimeOfDay(hour: 23, minute: 59));
-                  if (time != null) setState(() => _validTimeEnd = time);
+                  if (time != null && mounted) setState(() => _validTimeEnd = time);
                 },
-                child: AbsorbPointer(
-                  child: TextFormField(
-                    style: const TextStyle(color: Colors.white),
-                    decoration: _inputDeco(_validTimeEnd == null ? 'Heure fin' : '${_validTimeEnd!.hour.toString().padLeft(2, '0')}:${_validTimeEnd!.minute.toString().padLeft(2, '0')}').copyWith(
-                      suffixIcon: _validTimeEnd != null ? IconButton(icon: const Icon(Icons.clear, color: Colors.white54), onPressed: () => setState(() => _validTimeEnd = null)) : const Icon(Icons.access_time, color: Colors.white54),
-                    ),
-                  ),
-                ),
+                onClear: _validTimeEnd != null
+                    ? () => setState(() => _validTimeEnd = null)
+                    : null,
               ),
             ),
           ],
