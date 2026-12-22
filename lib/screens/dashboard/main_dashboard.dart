@@ -7,6 +7,7 @@ import '../auth/login_screen.dart';
 import 'tabs/live_orders_tab.dart';
 import 'tabs/statistics_tab.dart';
 import 'tabs/restaurants/restaurants_list_tab.dart';
+import 'tabs/restaurant_plans_tab.dart';
 import 'tabs/logistics_tab.dart';
 import 'tabs/driver_tracking_tab.dart';
 import 'tabs/delivery_pricing_tab.dart';
@@ -180,6 +181,7 @@ class _MainDashboardState extends State<MainDashboard> {
     LiveOrdersTab(),
     StatisticsTab(),
     RestaurantsListTab(),
+    RestaurantPlansTab(),
     InventoryTab(),
     LogisticsTab(),
     DriverTrackingTab(),
@@ -196,13 +198,14 @@ class _MainDashboardState extends State<MainDashboard> {
 
   List<Widget> get _pages => [
         ..._staticPages,
-        DocumentationTab(isActive: _selectedIndex == 15),
+        DocumentationTab(isActive: _selectedIndex == _staticPages.length),
       ];
 
   static const List<_NavItem> _navItems = [
     _NavItem(Icons.receipt_long, 'Commandes Live'),
     _NavItem(Icons.bar_chart, 'Statistiques'),
     _NavItem(Icons.storefront, 'Restaurants'),
+    _NavItem(Icons.workspace_premium_outlined, 'Formules & Paliers'),
     _NavItem(Icons.inventory_2, 'Inventaire'),
     _NavItem(Icons.map_outlined, 'Logistique'),
     _NavItem(Icons.radar_outlined, 'Suivi Livreurs'),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:openfood_models/openfood_models.dart';
 import '../../../../theme/app_theme.dart';
+import '../../../../widgets/restaurant_plan_badge.dart';
 import 'tabs/resto_info_tab.dart';
 import 'tabs/resto_menu_tab.dart';
 import 'tabs/resto_inventory_tab.dart';
@@ -34,9 +35,21 @@ class RestaurantDetailsPage extends StatelessWidget {
                 icon: const Icon(Icons.arrow_back, color: Colors.white),
                 onPressed: () => Navigator.of(context).pop(),
               ),
-              title: Text(
-                currentResto.name,
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+              title: Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      currentResto.name,
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  RestaurantPlanBadge.fromRestaurant(
+                    currentResto,
+                    compact: true,
+                  ),
+                ],
               ),
               bottom: const TabBar(
                 indicatorColor: AppTheme.emeraldGreen,

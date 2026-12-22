@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:openfood_models/openfood_models.dart';
 import '../../../../../services/restaurant_admin_service.dart';
+import '../../../../../services/restaurant_plans_service.dart';
 import '../../../../../theme/app_theme.dart';
 import '../../../../../widgets/glass_container.dart';
 import '../../../../../widgets/ovh_image_upload_field.dart';
 import '../../../../../widgets/restaurant_lifecycle_dialogs.dart';
+import '../../../../../widgets/restaurant_plan_badge.dart';
 import '../../../../../widgets/stripe_connect_onboarding_panel.dart';
 
 class RestoInfoTab extends StatefulWidget {
@@ -34,6 +36,24 @@ class _RestoInfoTabState extends State<RestoInfoTab> {
   late String _feeShareMode;
   late String _stripeFeeMode;
   late bool _restaurantReceivesDeliveryFee;
+  String? _selectedPlanId;
+  String? _planName;
+  String? _planBadgeLabel;
+  String? _planBadgeColor;
+  String? _planBadgeIcon;
+  double _planSubscriptionPrice = 0.0;
+  String _planBillingCycle = PlanBillingCycles.monthly;
+  String _planDurationType = PlanDurationTypes.infinite;
+  DateTime? _planStartedAt;
+  DateTime? _planExpiresAt;
+  int _planHighlightPriority = 0;
+  bool _planFeaturedInApp = false;
+  String _planCommunicationLevel = '';
+  int _planCommunicationPosts = 0;
+  int _planCommunicationPush = 0;
+  String _planCommunicationDetails = '';
+  List<String> _planCustomPerks = const [];
+  late RestaurantFeeShareRule _fallbackRule;
   late Future<RestaurantSalesSummary> _salesSummaryFuture;
   bool _isLoading = false;
 
@@ -85,6 +105,78 @@ class _RestoInfoTabState extends State<RestoInfoTab> {
         ? '0'
         : (pct % 1 == 0 ? pct.toInt().toString() : pct.toStringAsFixed(2));
     _commissionFixedCtrl.text = fix == 0 ? '0' : fix.toStringAsFixed(2);
+    _initPlanFields();
+  }
+
+  void _initPlanFields() {
+    final r = widget.restaurant;
+    _selectedPlanId = r.planId;
+    _planName = r.planName;
+    _planBadgeLabel = r.planBadgeLabel;
+    _planBadgeColor = r.planBadgeColor;
+    _planBadgeIcon = r.planBadgeIcon;
+    _planSubscriptionPrice = r.planSubscriptionPrice;
+    _planBillingCycle = RestaurantPlanHelper.normalizeBillingCycle(r.planBillingCycle);
+    _planDurationType = RestaurantPlanHelper.normalizeDurationType(r.planDurationType);
+    _planStartedAt = r.planStartedAt;
+    _planExpiresAt = r.planExpiresAt;
+    _planHighlightPriority = r.planHighlightPriority;
+    _planFeaturedInApp = r.planFeaturedInApp;
+    _planCommunicationLevel = r.planCommunicationLevel;
+    _planCommunicationPosts = r.planCommunicationPostsPerMonth;
+    _planCommunicationPush = r.planCommunicationPushPerMonth;
+    _planCommunicationDetails = r.planCommunicationDetails;
+    _planCustomPerks = List<String>.from(r.planCustomPerks);
+    _fallbackRule = r.fallbackFeeShareRule;
+  }
+
+  void _applySelectedPlan(RestaurantPlanModel? plan) {
+    setState(() {
+      if (plan == null) {
+        _selectedPlanId = null;
+        _planName = null;
+        _planBadgeLabel = null;
+        _planBadgeColor = null;
+        _planBadgeIcon = null;
+        _planSubscriptionPrice = 0.0;
+        _planBillingCycle = PlanBillingCycles.monthly;
+        _planHighlightPriority = 0;
+        _planFeaturedInApp = false;
+        _planCommunicationLevel = '';
+        _planCommunicationPosts = 0;
+        _planCommunicationPush = 0;
+        _planCommunicationDetails = '';
+        _planCustomPerks = const [];
+        return;
+      }
+
+      _selectedPlanId = plan.id;
+      _planName = plan.name;
+      _planBadgeLabel = plan.displayBadgeLabel;
+      _planBadgeColor = plan.badgeColorHex;
+      _planBadgeIcon = plan.badgeIconKey;
+      _planSubscriptionPrice = plan.monthlySubscriptionPrice;
+      _planBillingCycle = plan.billingCycle;
+      _planStartedAt ??= DateTime.now();
+      _planHighlightPriority = plan.highlightPriority;
+      _planFeaturedInApp = plan.featuredInApp;
+      _planCommunicationLevel = plan.communicationLevel;
+      _planCommunicationPosts = plan.communicationPostsPerMonth;
+      _planCommunicationPush = plan.communicationPushPerMonth;
+      _planCommunicationDetails = plan.communicationDetails;
+      _planCustomPerks = List<String>.from(plan.customPerks);
+
+      // Apply plan's active fee/commission rules to form fields
+      _feeShareMode = RestaurantFeeShareRule.normalizeMode(plan.feeShareMode);
+      final pct = RestaurantFeeShareRule.sanitizePercent(plan.platformCommissionPercent);
+      final fix = RestaurantFeeShareRule.sanitizeFixed(plan.platformCommissionFixed);
+      _commissionPercentCtrl.text = pct == 0
+          ? '0'
+          : (pct % 1 == 0 ? pct.toInt().toString() : pct.toStringAsFixed(2));
+      _commissionFixedCtrl.text = fix == 0 ? '0' : fix.toStringAsFixed(2);
+      _stripeFeeMode = RestaurantFeeShareRule.normalizeStripeFeeMode(plan.stripeFeeMode);
+      _restaurantReceivesDeliveryFee = plan.restaurantReceivesDeliveryFee;
+    });
   }
 
   @override
@@ -263,6 +355,12 @@ class _RestoInfoTabState extends State<RestoInfoTab> {
           ? double.tryParse(_startingPriceCtrl.text.trim().replaceAll(',', '.'))
           : null;
 
+      final effectivePlanExpiry = _planDurationType == PlanDurationTypes.untilDate
+          ? (_planExpiresAt != null
+              ? DateTime(_planExpiresAt!.year, _planExpiresAt!.month, _planExpiresAt!.day, 23, 59, 59)
+              : null)
+          : null;
+
       final dataToUpdate = <String, dynamic>{
         'name': _nameCtrl.text.trim(),
         'imageUrl': _imgCtrl.text.trim(),
@@ -279,6 +377,28 @@ class _RestoInfoTabState extends State<RestoInfoTab> {
         'platformCommissionFixed': RestaurantFeeShareHelper.roundCurrency(commissionFixed),
         'stripeFeeMode': RestaurantFeeShareRule.normalizeStripeFeeMode(_stripeFeeMode),
         'restaurantReceivesDeliveryFee': _restaurantReceivesDeliveryFee,
+        'planId': _selectedPlanId,
+        'planName': _planName,
+        'planBadgeLabel': _planBadgeLabel,
+        'planBadgeColor': _planBadgeColor,
+        'planBadgeIcon': _planBadgeIcon,
+        'planSubscriptionPrice': _planSubscriptionPrice,
+        'planBillingCycle': _planBillingCycle,
+        'planDurationType': _planDurationType,
+        'planStartedAt': _planStartedAt != null ? Timestamp.fromDate(_planStartedAt!) : null,
+        'planExpiresAt': effectivePlanExpiry != null ? Timestamp.fromDate(effectivePlanExpiry) : null,
+        'planHighlightPriority': _planHighlightPriority.clamp(0, 100),
+        'planFeaturedInApp': _planFeaturedInApp,
+        'planCommunicationLevel': _planCommunicationLevel,
+        'planCommunicationPostsPerMonth': _planCommunicationPosts,
+        'planCommunicationPushPerMonth': _planCommunicationPush,
+        'planCommunicationDetails': _planCommunicationDetails,
+        'planCustomPerks': _planCustomPerks,
+        'planFallbackFeeShareMode': RestaurantFeeShareRule.normalizeMode(_fallbackRule.feeShareMode),
+        'planFallbackCommissionPercent': RestaurantFeeShareRule.sanitizePercent(_fallbackRule.platformCommissionPercent),
+        'planFallbackCommissionFixed': RestaurantFeeShareRule.sanitizeFixed(_fallbackRule.platformCommissionFixed),
+        'planFallbackStripeFeeMode': RestaurantFeeShareRule.normalizeStripeFeeMode(_fallbackRule.stripeFeeMode),
+        'planFallbackReceivesDeliveryFee': _fallbackRule.restaurantReceivesDeliveryFee,
         'status': _status,
         'isDisabled': RestaurantModel.isHiddenStatus(_status),
         'openingHours': openingHoursMap,
@@ -358,6 +478,303 @@ class _RestoInfoTabState extends State<RestoInfoTab> {
   }
 
   String _formatEuro(double value) => '${value.toStringAsFixed(2).replaceAll('.', ',')} €';
+
+  Future<void> _pickPlanExpiryDate() async {
+    final now = DateTime.now();
+    final initial = _planExpiresAt != null && _planExpiresAt!.isAfter(now)
+        ? _planExpiresAt!
+        : now.add(const Duration(days: 30));
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(now.year - 1),
+      lastDate: DateTime(now.year + 10),
+      builder: (context, child) {
+        return Theme(
+          data: ThemeData.dark().copyWith(
+            colorScheme: const ColorScheme.dark(
+              primary: AppTheme.emeraldGreen,
+              onPrimary: Colors.white,
+              surface: Color(0xFF1E2620),
+              onSurface: Colors.white,
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+    if (picked != null) {
+      setState(() {
+        _planDurationType = PlanDurationTypes.untilDate;
+        _planExpiresAt = DateTime(picked.year, picked.month, picked.day, 23, 59, 59);
+      });
+    }
+  }
+
+  void _addMonthsToExpiry(int months) {
+    final now = DateTime.now();
+    final next = DateTime(now.year, now.month + months, now.day, 23, 59, 59);
+    setState(() {
+      _planDurationType = PlanDurationTypes.untilDate;
+      _planExpiresAt = next;
+    });
+  }
+
+  Widget _buildPlanSelectionSection(bool isMobile) {
+    final bool isExpired = RestaurantPlanHelper.isExpired(
+      durationType: _planDurationType,
+      expiresAt: _planExpiresAt,
+    );
+    final bool isExpiringSoon = !isExpired &&
+        ((RestaurantPlanHelper.daysRemaining(
+                  durationType: _planDurationType,
+                  expiresAt: _planExpiresAt,
+                ) ??
+                999) <=
+            7);
+
+    return StreamBuilder<List<RestaurantPlanModel>>(
+      stream: RestaurantPlansService.watchPlans(),
+      builder: (context, snap) {
+        final plans = snap.data ?? const <RestaurantPlanModel>[];
+        final currentInList = _selectedPlanId != null &&
+            plans.any((p) => p.id == _selectedPlanId);
+        final String dropdownValue = currentInList ? _selectedPlanId! : '__none__';
+
+        return Container(
+          width: double.infinity,
+          padding: EdgeInsets.all(isMobile ? 14 : 18),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.04),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: (isExpired
+                      ? Colors.redAccent
+                      : planBadgeColor(_planBadgeColor ?? PlanBadgeColors.emerald))
+                  .withValues(alpha: 0.4),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 12,
+                runSpacing: 8,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.workspace_premium_rounded, color: AppTheme.emeraldGreen, size: 20),
+                      SizedBox(width: 8),
+                      Text(
+                        'Palier / Formule du restaurant',
+                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
+                      ),
+                    ],
+                  ),
+                  RestaurantPlanBadge(
+                    label: _planBadgeLabel?.trim().isNotEmpty == true
+                        ? _planBadgeLabel!.trim()
+                        : (_planName?.trim().isNotEmpty == true ? _planName!.trim() : 'Standard'),
+                    colorHex: _planBadgeColor ?? PlanBadgeColors.slate,
+                    iconKey: _planBadgeIcon ?? PlanBadgeIcons.store,
+                    isExpired: isExpired,
+                    isExpiringSoon: isExpiringSoon,
+                    subtitle: RestaurantPlanHelper.formatValidityFr(
+                      durationType: _planDurationType,
+                      expiresAt: _planExpiresAt,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                key: ValueKey('plan_$dropdownValue'),
+                initialValue: dropdownValue,
+                isExpanded: true,
+                dropdownColor: AppTheme.darkBackground,
+                style: const TextStyle(color: Colors.white, fontSize: 14),
+                decoration: const InputDecoration(
+                  labelText: 'Formule attribuée',
+                  helperText: 'Choisir un palier pré-remplit commission, frais, abonnement, mise en avant et communication.',
+                  helperStyle: TextStyle(color: Colors.white54, fontSize: 11),
+                  labelStyle: TextStyle(color: Colors.white54),
+                  enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: Colors.white24)),
+                  focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.emeraldGreen)),
+                ),
+                items: [
+                  const DropdownMenuItem(
+                    value: '__none__',
+                    child: Text('Sans palier / Barème personnalisé'),
+                  ),
+                  ...plans.map(
+                    (p) => DropdownMenuItem(
+                      value: p.id,
+                      child: Text(
+                        '${p.name} — ${p.formatSubscriptionLabelFr()} • ${p.feeShareMode == FeeShareModes.commission ? "${p.platformCommissionPercent % 1 == 0 ? p.platformCommissionPercent.toInt() : p.platformCommissionPercent.toStringAsFixed(1)} %" : "0 %"} comm.${p.featuredInApp ? " • ★ Mis en avant" : ""}',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                ],
+                onChanged: (val) {
+                  if (val == null) return;
+                  if (val == '__none__') {
+                    _applySelectedPlan(null);
+                  } else {
+                    final matched = plans.where((p) => p.id == val).firstOrNull;
+                    _applySelectedPlan(matched);
+                  }
+                },
+              ),
+              if (plans.isEmpty) ...[
+                const SizedBox(height: 8),
+                const Text(
+                  'Aucun palier configuré. Rendez-vous dans l\'onglet « Formules & Paliers » pour créer vos offres.',
+                  style: TextStyle(color: Colors.amberAccent, fontSize: 12),
+                ),
+              ],
+              const SizedBox(height: 14),
+              const Text(
+                'Durée de validité de la formule',
+                style: TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  ChoiceChip(
+                    avatar: const Icon(Icons.all_inclusive, size: 15, color: AppTheme.emeraldGreen),
+                    label: const Text('Durée infinie'),
+                    selected: _planDurationType == PlanDurationTypes.infinite,
+                    selectedColor: AppTheme.emeraldGreen.withValues(alpha: 0.25),
+                    backgroundColor: Colors.white10,
+                    labelStyle: TextStyle(
+                      color: _planDurationType == PlanDurationTypes.infinite ? AppTheme.emeraldGreen : Colors.white70,
+                      fontWeight: _planDurationType == PlanDurationTypes.infinite ? FontWeight.bold : FontWeight.normal,
+                    ),
+                    side: BorderSide(
+                      color: _planDurationType == PlanDurationTypes.infinite ? AppTheme.emeraldGreen : Colors.white24,
+                    ),
+                    onSelected: (_) => setState(() {
+                      _planDurationType = PlanDurationTypes.infinite;
+                      _planExpiresAt = null;
+                    }),
+                  ),
+                  ChoiceChip(
+                    avatar: Icon(
+                      Icons.event_outlined,
+                      size: 15,
+                      color: isExpired ? Colors.redAccent : Colors.amberAccent,
+                    ),
+                    label: Text(
+                      _planDurationType == PlanDurationTypes.untilDate && _planExpiresAt != null
+                          ? 'Jusqu\'au ${RestaurantPlanHelper.formatDateFr(_planExpiresAt!)}'
+                          : 'Limité jusqu\'à une date',
+                    ),
+                    selected: _planDurationType == PlanDurationTypes.untilDate,
+                    selectedColor: (isExpired ? Colors.redAccent : Colors.amberAccent).withValues(alpha: 0.2),
+                    backgroundColor: Colors.white10,
+                    labelStyle: TextStyle(
+                      color: _planDurationType == PlanDurationTypes.untilDate
+                          ? (isExpired ? Colors.redAccent : Colors.amberAccent)
+                          : Colors.white70,
+                      fontWeight: _planDurationType == PlanDurationTypes.untilDate ? FontWeight.bold : FontWeight.normal,
+                    ),
+                    side: BorderSide(
+                      color: _planDurationType == PlanDurationTypes.untilDate
+                          ? (isExpired ? Colors.redAccent : Colors.amberAccent)
+                          : Colors.white24,
+                    ),
+                    onSelected: (_) => _pickPlanExpiryDate(),
+                  ),
+                ],
+              ),
+              if (_planDurationType == PlanDurationTypes.untilDate) ...[
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    ActionChip(
+                      label: const Text('Choisir date', style: TextStyle(color: Colors.white, fontSize: 12)),
+                      backgroundColor: Colors.white12,
+                      avatar: const Icon(Icons.calendar_today, size: 14, color: AppTheme.emeraldGreen),
+                      onPressed: _pickPlanExpiryDate,
+                    ),
+                    ActionChip(
+                      label: const Text('+1 mois', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                      backgroundColor: Colors.white10,
+                      onPressed: () => _addMonthsToExpiry(1),
+                    ),
+                    ActionChip(
+                      label: const Text('+3 mois', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                      backgroundColor: Colors.white10,
+                      onPressed: () => _addMonthsToExpiry(3),
+                    ),
+                    ActionChip(
+                      label: const Text('+6 mois', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                      backgroundColor: Colors.white10,
+                      onPressed: () => _addMonthsToExpiry(6),
+                    ),
+                    ActionChip(
+                      label: const Text('+1 an', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                      backgroundColor: Colors.white10,
+                      onPressed: () => _addMonthsToExpiry(12),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  isExpired
+                      ? '⚠ Formule expirée : le barème de repli (${_fallbackRule.platformCommissionPercent % 1 == 0 ? _fallbackRule.platformCommissionPercent.toInt() : _fallbackRule.platformCommissionPercent.toStringAsFixed(1)} % comm.) s\'applique automatiquement côté Stripe et portails.'
+                      : 'À expiration, le barème de repli (${_fallbackRule.platformCommissionPercent % 1 == 0 ? _fallbackRule.platformCommissionPercent.toInt() : _fallbackRule.platformCommissionPercent.toStringAsFixed(1)} % comm.) prendra automatiquement le relais et la mise en avant sera désactivée.',
+                  style: TextStyle(
+                    color: isExpired ? Colors.redAccent : Colors.white60,
+                    fontSize: 11.5,
+                  ),
+                ),
+              ],
+              if (_selectedPlanId != null) ...[
+                const SizedBox(height: 12),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.22),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: Colors.white12),
+                  ),
+                  child: Wrap(
+                    spacing: 14,
+                    runSpacing: 6,
+                    children: [
+                      Text(
+                        'Abonnement : ${RestaurantPlanHelper.formatPriceLabelFr(_planSubscriptionPrice, _planBillingCycle)}',
+                        style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+                      ),
+                      Text(
+                        'Priorité app : $_planHighlightPriority/100${_planFeaturedInApp ? ' (★ Mis en avant)' : ''}',
+                        style: const TextStyle(color: AppTheme.emeraldGreen, fontSize: 12, fontWeight: FontWeight.w600),
+                      ),
+                      Text(
+                        'Comm. (indicatif) : ${_planCommunicationLevel.isNotEmpty ? _planCommunicationLevel : '—'} • $_planCommunicationPosts post(s) / $_planCommunicationPush push',
+                        style: const TextStyle(color: Colors.amberAccent, fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
 
   Widget _buildFeeSharingRuleSection(bool isMobile) {
     final preview = RestaurantFeeShareHelper.calculateBreakdown(
@@ -1114,6 +1531,8 @@ class _RestoInfoTabState extends State<RestoInfoTab> {
                     );
                   },
                 ),
+                const SizedBox(height: 16),
+                _buildPlanSelectionSection(isMobile),
                 const SizedBox(height: 16),
                 _buildFeeSharingRuleSection(isMobile),
                 const Divider(color: Colors.white24, height: 36),
