@@ -372,7 +372,9 @@ class _OrderDisputeDialogState extends State<OrderDisputeDialog> {
             'Part Restaurant (produits ${st.platformCommissionPercent.toStringAsFixed(0)} % comm.)',
             st.restaurantPaid
                 ? 'Viré (${_fmt(st.restaurantTransferredEur)} • repris ${_fmt(st.restaurantReversedEur)})'
-                : 'Prévu J+5 : ${_fmt(st.restaurantDefaultEur)} (${st.restaurantTransferStatus ?? 'en attente'})',
+                : (st.restaurantStripeTransferId != null && st.restaurantStripeTransferId!.isNotEmpty)
+                    ? 'Séquestre Stripe J+5 : ${_fmt(st.restaurantTransferredEur - st.restaurantReversedEur)} (isolé • repris ${_fmt(st.restaurantReversedEur)})'
+                    : 'Prévu J+5 : ${_fmt(st.restaurantDefaultEur)} (${st.restaurantTransferStatus ?? 'en attente'})',
           ),
           _kv(
             'Part Livreur',

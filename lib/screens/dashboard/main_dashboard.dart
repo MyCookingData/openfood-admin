@@ -18,6 +18,7 @@ import 'tabs/promo_codes_tab.dart';
 import 'tabs/carousel_tab.dart';
 import 'tabs/categories_tab.dart';
 import 'tabs/photo_library_tab.dart';
+import 'tabs/brevo_tab.dart';
 import 'tabs/documentation_tab.dart';
 
 class MainDashboard extends StatefulWidget {
@@ -190,11 +191,12 @@ class _MainDashboardState extends State<MainDashboard> {
     CarouselTab(),
     CategoriesTab(),
     PhotoLibraryTab(),
+    BrevoTab(),
   ];
 
   List<Widget> get _pages => [
         ..._staticPages,
-        DocumentationTab(isActive: _selectedIndex == 14),
+        DocumentationTab(isActive: _selectedIndex == 15),
       ];
 
   static const List<_NavItem> _navItems = [
@@ -212,6 +214,7 @@ class _MainDashboardState extends State<MainDashboard> {
     _NavItem(Icons.view_carousel, 'Bannières Accueil'),
     _NavItem(Icons.category, 'Catégories'),
     _NavItem(Icons.photo_library, 'Bibliothèque Photo'),
+    _NavItem(Icons.mark_email_read_outlined, 'Brevo (Emails & CRM)'),
     _NavItem(Icons.menu_book_outlined, 'Documentation'),
   ];
 

@@ -23,8 +23,32 @@ class _CreateUserDialogState extends State<CreateUserDialog> {
   
   String _selectedRole = 'restaurant_owner';
   String? _selectedRestaurantId;
+  DateTime? _selectedDateOfBirth;
   bool _isLoading = false;
   String? _errorMessage;
+
+  int _computeAge(DateTime dob) {
+    final now = DateTime.now();
+    var age = now.year - dob.year;
+    if (now.month < dob.month || (now.month == dob.month && now.day < dob.day)) {
+      age--;
+    }
+    return age;
+  }
+
+  Future<void> _pickDateOfBirth() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _selectedDateOfBirth ?? DateTime(now.year - 30, now.month, now.day),
+      firstDate: DateTime(1920),
+      lastDate: now,
+      helpText: 'DATE DE NAISSANCE (OPTIONNEL — CRM BREVO)',
+    );
+    if (picked != null && mounted) {
+      setState(() => _selectedDateOfBirth = picked);
+    }
+  }
 
   @override
   void dispose() {
@@ -80,8 +104,9 @@ class _CreateUserDialogState extends State<CreateUserDialog> {
         name: _nameController.text.trim(),
         role: _selectedRole,
         restaurantId: _selectedRole == 'restaurant_owner' ? _selectedRestaurantId : null,
-        phone: _selectedRole == 'livreur' ? _phoneController.text.trim() : null,
+        phone: _phoneController.text.trim().isNotEmpty ? _phoneController.text.trim() : null,
         stripeAccountId: (_selectedRole == 'livreur' && stripeAccountId.isNotEmpty) ? stripeAccountId : null,
+        dateOfBirth: _selectedDateOfBirth,
         createdAt: DateTime.now(),
       );
 
@@ -198,6 +223,8 @@ class _CreateUserDialogState extends State<CreateUserDialog> {
                   const Text('Assigner à un restaurant :', style: TextStyle(color: Colors.white70)),
                   const SizedBox(height: 8),
                   _buildRestaurantDropdown(),
+                  const SizedBox(height: 16),
+                  _buildTextField('Téléphone (optionnel — CRM/SMS Brevo)', _phoneController, Icons.phone, requiredField: false),
                 ] else if (_selectedRole == 'livreur') ...[
                   _buildTextField('Numéro de téléphone', _phoneController, Icons.phone),
                   const SizedBox(height: 16),
@@ -215,6 +242,42 @@ class _CreateUserDialogState extends State<CreateUserDialog> {
                     },
                   ),
                 ],
+                const SizedBox(height: 16),
+                InkWell(
+                  onTap: _pickDateOfBirth,
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.white24),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.cake_outlined, color: Colors.white54, size: 20),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            _selectedDateOfBirth != null
+                                ? 'Naissance : ${_selectedDateOfBirth!.day.toString().padLeft(2, '0')}/${_selectedDateOfBirth!.month.toString().padLeft(2, '0')}/${_selectedDateOfBirth!.year} (${_computeAge(_selectedDateOfBirth!)} ans)'
+                                : 'Date de naissance (optionnel — CRM Brevo)',
+                            style: TextStyle(
+                              color: _selectedDateOfBirth != null ? Colors.white : Colors.white54,
+                              fontSize: 13.5,
+                            ),
+                          ),
+                        ),
+                        if (_selectedDateOfBirth != null)
+                          IconButton(
+                            icon: const Icon(Icons.close, color: Colors.white54, size: 18),
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(),
+                            onPressed: () => setState(() => _selectedDateOfBirth = null),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
                 const SizedBox(height: 32),
                 SizedBox(
                   width: double.infinity,

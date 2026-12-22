@@ -61,6 +61,7 @@ class _LiveOrdersTabState extends State<LiveOrdersTab> {
         throw Exception((data is Map ? data['error'] : null) ?? 'Erreur virements J+5 (HTTP ${response.statusCode}).');
       }
       final transferred = (data['transferredCount'] as num?)?.toInt() ?? 0;
+      final escrowed = (data['escrowedCount'] as num?)?.toInt() ?? 0;
       final totalEur = (data['totalTransferredEur'] as num?)?.toDouble() ?? 0.0;
       final notDue = (data['skippedNotDueCount'] as num?)?.toInt() ?? 0;
       final held = (data['skippedHoldCount'] as num?)?.toInt() ?? 0;
@@ -80,6 +81,7 @@ class _LiveOrdersTabState extends State<LiveOrdersTab> {
           content: Text(
             'Virements restaurants J+5 : $transferred effectué(s) '
             '(${totalEur.toStringAsFixed(2).replaceAll('.', ',')} €)'
+            '${escrowed > 0 ? ' • $escrowed isolé(s) en séquestre' : ''}'
             ' • $notDue en attente < J+5'
             '${held > 0 ? ' • $held gelé(s)' : ''}'
             '${failed > 0 ? ' • $failed échec(s)' : ''}',

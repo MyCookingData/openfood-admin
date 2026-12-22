@@ -202,6 +202,62 @@ class _UserDetailsDialog extends StatefulWidget {
 class _UserDetailsDialogState extends State<_UserDetailsDialog> {
   bool _isDeleting = false;
   bool _isSendingReset = false;
+  bool _isSavingDob = false;
+  DateTime? _overrideDob;
+
+  DateTime? get _effectiveDob => _overrideDob ?? widget.user.dateOfBirth;
+
+  int _computeAge(DateTime dob) {
+    final now = DateTime.now();
+    var age = now.year - dob.year;
+    if (now.month < dob.month || (now.month == dob.month && now.day < dob.day)) {
+      age--;
+    }
+    return age;
+  }
+
+  String _formatDob() {
+    final dob = _effectiveDob;
+    if (dob == null) return 'Non renseignée';
+    final d = dob.day.toString().padLeft(2, '0');
+    final m = dob.month.toString().padLeft(2, '0');
+    return '$d/$m/${dob.year} (${_computeAge(dob)} ans)';
+  }
+
+  Future<void> _pickAndSaveDateOfBirth() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _effectiveDob ?? DateTime(now.year - 30, now.month, now.day),
+      firstDate: DateTime(1920),
+      lastDate: now,
+      helpText: 'DATE DE NAISSANCE (CRM BREVO)',
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _isSavingDob = true);
+    try {
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(widget.user.id)
+          .set({'dateOfBirth': picked.toIso8601String()}, SetOptions(merge: true));
+      if (!mounted) return;
+      setState(() => _overrideDob = picked);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Date de naissance enregistrée (synchronisée au prochain batch Brevo).'),
+          backgroundColor: AppTheme.emeraldGreen,
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erreur sauvegarde date : $e'), backgroundColor: Colors.redAccent),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSavingDob = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -365,6 +421,23 @@ class _UserDetailsDialogState extends State<_UserDetailsDialog> {
                           _buildMetricRow('Total dépensé', '${orders.fold<double>(0, (total, item) => total + item.totalAmount).toStringAsFixed(2)} €'),
                           const SizedBox(height: 6),
                           _buildMetricRow('Nombre de commandes', '${orders.length}'),
+                          const SizedBox(height: 6),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  'Naissance : ${_formatDob()}',
+                                  style: const TextStyle(color: Colors.white70, fontSize: 13),
+                                ),
+                              ),
+                              TextButton.icon(
+                                onPressed: _isSavingDob ? null : _pickAndSaveDateOfBirth,
+                                icon: const Icon(Icons.cake_outlined, size: 15, color: AppTheme.emeraldGreen),
+                                label: const Text('Modifier', style: TextStyle(color: AppTheme.emeraldGreen, fontSize: 12)),
+                              ),
+                            ],
+                          ),
                           if (widget.user.role.toLowerCase() == 'livreur') ...[
                             const Divider(color: Colors.white24, height: 24),
                             _DriverStripeConfigSection(user: widget.user),
@@ -444,6 +517,23 @@ class _UserDetailsDialogState extends State<_UserDetailsDialog> {
                                 _buildMetricRow('Total dépensé', '${orders.fold<double>(0, (total, item) => total + item.totalAmount).toStringAsFixed(2)} €'),
                                 const SizedBox(height: 8),
                                 _buildMetricRow('Nombre de commandes', '${orders.length}'),
+                                const SizedBox(height: 8),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        'Naissance : ${_formatDob()}',
+                                        style: const TextStyle(color: Colors.white70),
+                                      ),
+                                    ),
+                                    TextButton.icon(
+                                      onPressed: _isSavingDob ? null : _pickAndSaveDateOfBirth,
+                                      icon: const Icon(Icons.cake_outlined, size: 16, color: AppTheme.emeraldGreen),
+                                      label: const Text('Modifier', style: TextStyle(color: AppTheme.emeraldGreen, fontSize: 12.5)),
+                                    ),
+                                  ],
+                                ),
                                 if (widget.user.role.toLowerCase() == 'livreur') ...[
                                   const Divider(color: Colors.white24, height: 24),
                                   _DriverStripeConfigSection(user: widget.user),

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:openfood_models/openfood_models.dart';
+import '../../../services/brevo_service.dart';
 import '../../../services/driver_admin_service.dart';
 import '../../../theme/app_theme.dart';
 import '../../../widgets/glass_container.dart';
@@ -304,88 +305,126 @@ class _DriverTrackingTabState extends State<DriverTrackingTab> {
       ),
     );
 
+    bool sendingBrevoSms = false;
     await showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppTheme.lighterDarkBackground,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Row(
-          children: [
-            const Icon(Icons.sms_outlined, color: Colors.lightBlueAccent),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                'Contacter $driverName par SMS / WhatsApp',
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 17),
-              ),
-            ),
-          ],
-        ),
-        content: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 480),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          backgroundColor: AppTheme.lighterDarkBackground,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Row(
             children: [
-              Text(
-                phone.isNotEmpty
-                    ? 'Numéro du livreur : $phone'
-                    : 'Aucun numéro de téléphone enregistré pour ce livreur (copiez le message pour lui envoyer manuellement).',
-                style: TextStyle(
-                  color: phone.isNotEmpty ? AppTheme.emeraldGreen : Colors.orangeAccent,
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: smsCtrl,
-                maxLines: 6,
-                style: const TextStyle(color: Colors.white, fontSize: 13),
-                decoration: const InputDecoration(
-                  labelText: 'Message pré-rempli',
-                  labelStyle: TextStyle(color: Colors.white54),
-                  enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: Colors.white24)),
-                  focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.emeraldGreen)),
+              const Icon(Icons.sms_outlined, color: Colors.lightBlueAccent),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Contacter $driverName par SMS / WhatsApp',
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 17),
                 ),
               ),
             ],
           ),
-        ),
-        actions: [
-          TextButton.icon(
-            onPressed: () async {
-              await Clipboard.setData(ClipboardData(text: smsCtrl.text));
-              if (ctx.mounted) {
-                ScaffoldMessenger.of(ctx).showSnackBar(
-                  const SnackBar(content: Text('Message copié dans le presse-papiers !'), backgroundColor: AppTheme.emeraldGreen),
-                );
-              }
-            },
-            icon: const Icon(Icons.copy, size: 16),
-            label: const Text('Copier'),
-          ),
-          if (phone.isNotEmpty) ...[
-            OutlinedButton.icon(
-              onPressed: () => DriverAdminService.openWhatsAppComposer(phone, smsCtrl.text),
-              icon: const Icon(Icons.chat_bubble_outline, size: 16, color: AppTheme.emeraldGreen),
-              label: const Text('WhatsApp', style: TextStyle(color: AppTheme.emeraldGreen)),
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  phone.isNotEmpty
+                      ? 'Numéro du livreur : $phone'
+                      : 'Aucun numéro de téléphone enregistré pour ce livreur (copiez le message pour lui envoyer manuellement).',
+                  style: TextStyle(
+                    color: phone.isNotEmpty ? AppTheme.emeraldGreen : Colors.orangeAccent,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: smsCtrl,
+                  maxLines: 6,
+                  style: const TextStyle(color: Colors.white, fontSize: 13),
+                  decoration: const InputDecoration(
+                    labelText: 'Message pré-rempli',
+                    labelStyle: TextStyle(color: Colors.white54),
+                    enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: Colors.white24)),
+                    focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.emeraldGreen)),
+                  ),
+                ),
+              ],
             ),
-            ElevatedButton.icon(
-              onPressed: () => DriverAdminService.openSmsComposer(phone, smsCtrl.text),
-              icon: const Icon(Icons.sms, size: 16),
-              label: const Text('Ouvrir SMS'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.lightBlueAccent,
-                foregroundColor: Colors.black,
+          ),
+          actions: [
+            TextButton.icon(
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: smsCtrl.text));
+                if (ctx.mounted) {
+                  ScaffoldMessenger.of(ctx).showSnackBar(
+                    const SnackBar(content: Text('Message copié dans le presse-papiers !'), backgroundColor: AppTheme.emeraldGreen),
+                  );
+                }
+              },
+              icon: const Icon(Icons.copy, size: 16),
+              label: const Text('Copier'),
+            ),
+            if (phone.isNotEmpty) ...[
+              OutlinedButton.icon(
+                onPressed: () => DriverAdminService.openWhatsAppComposer(phone, smsCtrl.text),
+                icon: const Icon(Icons.chat_bubble_outline, size: 16, color: AppTheme.emeraldGreen),
+                label: const Text('WhatsApp', style: TextStyle(color: AppTheme.emeraldGreen)),
               ),
+              OutlinedButton.icon(
+                onPressed: () => DriverAdminService.openSmsComposer(phone, smsCtrl.text),
+                icon: const Icon(Icons.sms_outlined, size: 16, color: Colors.lightBlueAccent),
+                label: const Text('Ouvrir SMS', style: TextStyle(color: Colors.lightBlueAccent)),
+              ),
+              ElevatedButton.icon(
+                onPressed: sendingBrevoSms
+                    ? null
+                    : () async {
+                        setDialogState(() => sendingBrevoSms = true);
+                        final res = await BrevoService.sendSms(
+                          toPhone: phone,
+                          message: smsCtrl.text,
+                          tag: 'driver_update',
+                        );
+                        if (ctx.mounted) {
+                          setDialogState(() => sendingBrevoSms = false);
+                        }
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              res.success
+                                  ? 'SMS envoyé à $driverName via Brevo'
+                                      '${res.remainingCredits != null ? ' (crédits : ${res.remainingCredits!.toStringAsFixed(0)})' : ''} !'
+                                  : (res.error ?? 'Échec envoi SMS via Brevo.'),
+                            ),
+                            backgroundColor: res.success ? AppTheme.emeraldGreen : Colors.redAccent,
+                            duration: const Duration(seconds: 5),
+                          ),
+                        );
+                        if (res.success && ctx.mounted) {
+                          Navigator.of(ctx).pop();
+                        }
+                      },
+                icon: sendingBrevoSms
+                    ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    : const Icon(Icons.send_rounded, size: 16),
+                label: Text(sendingBrevoSms ? 'Envoi...' : 'Envoyer via Brevo'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.emeraldGreen,
+                  foregroundColor: Colors.white,
+                ),
+              ),
+            ],
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Fermer', style: TextStyle(color: Colors.white60)),
             ),
           ],
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Fermer', style: TextStyle(color: Colors.white60)),
-          ),
-        ],
+        ),
       ),
     );
     smsCtrl.dispose();
