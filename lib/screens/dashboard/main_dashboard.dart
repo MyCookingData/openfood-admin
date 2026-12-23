@@ -21,6 +21,7 @@ import 'tabs/carousel_tab.dart';
 import 'tabs/categories_tab.dart';
 import 'tabs/photo_library_tab.dart';
 import 'tabs/brevo_tab.dart';
+import 'tabs/map_config_tab.dart';
 import 'tabs/legal_documents_tab.dart';
 import 'tabs/documentation_tab.dart';
 
@@ -197,6 +198,7 @@ class _MainDashboardState extends State<MainDashboard> {
     CategoriesTab(),
     PhotoLibraryTab(),
     BrevoTab(),
+    MapConfigTab(),
     LegalDocumentsTab(),
   ];
 
@@ -223,6 +225,7 @@ class _MainDashboardState extends State<MainDashboard> {
     _NavItem(Icons.category, 'Catégories'),
     _NavItem(Icons.photo_library, 'Bibliothèque Photo'),
     _NavItem(Icons.mark_email_read_outlined, 'Brevo (Emails & CRM)'),
+    _NavItem(Icons.public_rounded, 'Carte & Clé API'),
     _NavItem(Icons.gavel_rounded, 'CGU & Mentions'),
     _NavItem(Icons.menu_book_outlined, 'Documentation'),
   ];
