@@ -45,6 +45,7 @@ class _CarouselDialogState extends State<CarouselDialog> with SingleTickerProvid
   final _maxTotalSpentCtrl = TextEditingController();
 
   CarouselActionType _actionType = CarouselActionType.none;
+  bool _showCta = true;
   bool _isSponsored = false;
   bool _isActive = true;
   int _sortOrder = 0;
@@ -111,6 +112,7 @@ class _CarouselDialogState extends State<CarouselDialog> with SingleTickerProvid
       _tagTextCtrl.text = c.tagText;
       _chipTextCtrl.text = c.chipText;
       _ctaTextCtrl.text = c.ctaText;
+      _showCta = c.showCta;
       
       _imageUrlCtrl.text = c.imageUrl ?? '';
       _logoUrlCtrl.text = c.logoUrl ?? '';
@@ -223,6 +225,7 @@ class _CarouselDialogState extends State<CarouselDialog> with SingleTickerProvid
         tagText: _tagTextCtrl.text.trim(),
         chipText: _chipTextCtrl.text.trim(),
         ctaText: _ctaTextCtrl.text.trim(),
+        showCta: _showCta,
         gradientColorsHex: [_color1Ctrl.text.trim(), _color2Ctrl.text.trim()],
         imageUrl: _imageUrlCtrl.text.trim().isNotEmpty ? _imageUrlCtrl.text.trim() : null,
         logoUrl: _logoUrlCtrl.text.trim().isNotEmpty ? _logoUrlCtrl.text.trim() : null,
@@ -378,17 +381,20 @@ class _CarouselDialogState extends State<CarouselDialog> with SingleTickerProvid
                                   child: Text(_chipTextCtrl.text, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
                                 )
                               : const SizedBox(),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Text(
-                              _ctaTextCtrl.text,
-                              style: TextStyle(color: c1, fontSize: 12, fontWeight: FontWeight.bold),
-                            ),
-                          ),
+                          if (_showCta && _ctaTextCtrl.text.trim().isNotEmpty)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(
+                                _ctaTextCtrl.text,
+                                style: TextStyle(color: c1, fontSize: 12, fontWeight: FontWeight.bold),
+                              ),
+                            )
+                          else
+                            const SizedBox.shrink(),
                         ],
                       ),
                     ],
@@ -497,7 +503,26 @@ class _CarouselDialogState extends State<CarouselDialog> with SingleTickerProvid
           ],
         ),
         const SizedBox(height: 16),
-        TextFormField(controller: _ctaTextCtrl, style: const TextStyle(color: Colors.white), decoration: _inputDeco('Texte du bouton action')),
+        CheckboxListTile(
+          title: const Text('Afficher le bouton "action"', style: TextStyle(color: Colors.white)),
+          subtitle: const Text('Décochez pour masquer le bouton sur la bannière.', style: TextStyle(color: Colors.white54, fontSize: 12)),
+          value: _showCta,
+          activeColor: AppTheme.emeraldGreen,
+          checkColor: Colors.white,
+          controlAffinity: ListTileControlAffinity.leading,
+          contentPadding: EdgeInsets.zero,
+          onChanged: (v) => setState(() => _showCta = v ?? true),
+        ),
+        const SizedBox(height: 8),
+        Opacity(
+          opacity: _showCta ? 1.0 : 0.45,
+          child: TextFormField(
+            controller: _ctaTextCtrl,
+            enabled: _showCta,
+            style: const TextStyle(color: Colors.white),
+            decoration: _inputDeco('Texte du bouton action'),
+          ),
+        ),
         const Divider(color: Colors.white24, height: 32),
         const Text('Visuels Avancés', style: TextStyle(color: AppTheme.emeraldGreen, fontWeight: FontWeight.bold)),
         const SizedBox(height: 16),

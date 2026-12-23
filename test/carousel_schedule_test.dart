@@ -158,5 +158,38 @@ void main() {
       expect(inactive.isWithinSchedule(DateTime(2027, 6, 24, 12, 0)), isFalse);
       expect(inactive.scheduleStatus(DateTime(2027, 6, 24, 12, 0)), CarouselScheduleStatus.inactive);
     });
+
+    test('showCta defaults to true, round-trips false/true, and drives shouldDisplayCta', () {
+      final defaultBanner = _buildBanner();
+      expect(defaultBanner.showCta, isTrue);
+      expect(defaultBanner.shouldDisplayCta, isTrue);
+
+      final hidden = CarouselModel(
+        id: 'b_hidden',
+        emoji: '🎉',
+        title: 'Sans CTA',
+        subtitle: '',
+        tagText: '',
+        chipText: '',
+        gradientColorsHex: const ['#1E8B3A', '#104A1F'],
+        ctaText: 'Découvrir',
+        showCta: false,
+      );
+      expect(hidden.shouldDisplayCta, isFalse);
+
+      final json = hidden.toJson();
+      expect(json['showCta'], isFalse);
+
+      final restored = CarouselModel.fromJson(json);
+      expect(restored.showCta, isFalse);
+      expect(restored.shouldDisplayCta, isFalse);
+
+      final legacy = CarouselModel.fromJson({'id': 'legacy_cta', 'title': 'Old', 'ctaText': 'Voir'});
+      expect(legacy.showCta, isTrue);
+      expect(legacy.shouldDisplayCta, isTrue);
+
+      final blankCta = CarouselModel.fromJson({'id': 'blank_cta', 'title': 'Vide', 'ctaText': '   ', 'showCta': true});
+      expect(blankCta.shouldDisplayCta, isFalse);
+    });
   });
 }
