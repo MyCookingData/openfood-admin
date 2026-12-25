@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../theme/app_theme.dart';
+import '../../services/admin_account_helper.dart';
 import '../../widgets/glass_container.dart';
 import '../dashboard/main_dashboard.dart';
 
@@ -197,23 +198,30 @@ class _LoginScreenState extends State<LoginScreen> {
         password: _passwordController.text,
       );
 
-      // Vérification 100% dynamique du rôle dans Firestore
+      // Vérification 100% dynamique du rôle et du statut actif dans Firestore
       final uid = userCredential.user?.uid;
       bool isAdmin = false;
+      bool isDisabled = false;
 
       if (uid != null) {
         try {
           final userDoc = await FirebaseFirestore.instance.collection('users').doc(uid).get();
           if (userDoc.exists) {
             final data = userDoc.data();
-            final role = data?['role']?.toString().toLowerCase();
-            if (role == 'admin' || role == 'superadmin' || role == '99' || data?['isAdmin'] == true) {
-              isAdmin = true;
-            }
+            isDisabled = AdminAccountHelper.isUserDataDisabled(data);
+            isAdmin = AdminAccountHelper.isUserDataAdmin(data);
           }
         } catch (err) {
           debugPrint('Erreur vérification rôle Firestore: $err');
         }
+      }
+
+      if (isDisabled) {
+        await FirebaseAuth.instance.signOut();
+        setState(() {
+          _errorMessage = "Ce compte administrateur a été désactivé.";
+        });
+        return;
       }
 
       if (!isAdmin) {

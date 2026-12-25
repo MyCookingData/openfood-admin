@@ -7,7 +7,11 @@ import '../../../theme/app_theme.dart';
 import '../../../widgets/glass_container.dart';
 
 class CreateUserDialog extends StatefulWidget {
-  const CreateUserDialog({super.key});
+  final String initialRole;
+  const CreateUserDialog({
+    super.key,
+    this.initialRole = 'restaurant_owner',
+  });
 
   @override
   State<CreateUserDialog> createState() => _CreateUserDialogState();
@@ -21,11 +25,18 @@ class _CreateUserDialogState extends State<CreateUserDialog> {
   final _phoneController = TextEditingController();
   final _stripeAccountController = TextEditingController();
   
-  String _selectedRole = 'restaurant_owner';
+  late String _selectedRole;
   String? _selectedRestaurantId;
   DateTime? _selectedDateOfBirth;
+  bool _obscurePassword = true;
   bool _isLoading = false;
   String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedRole = widget.initialRole;
+  }
 
   int _computeAge(DateTime dob) {
     final now = DateTime.now();
@@ -81,39 +92,50 @@ class _CreateUserDialogState extends State<CreateUserDialog> {
       _errorMessage = null;
     });
 
+    FirebaseApp? secondaryApp;
     try {
+      final normalizedEmail = _emailController.text.trim().toLowerCase();
+      final displayName = _nameController.text.trim();
+      final isAdminRole = _selectedRole == 'admin';
+
       // Initialize secondary app to avoid logging out admin
-      final secondaryApp = await Firebase.initializeApp(
-        name: 'RestaurateurCreationApp_${DateTime.now().millisecondsSinceEpoch}',
+      secondaryApp = await Firebase.initializeApp(
+        name: 'UserCreationApp_${DateTime.now().millisecondsSinceEpoch}',
         options: Firebase.app().options,
       );
 
       final auth = FirebaseAuth.instanceFor(app: secondaryApp);
       
       final credential = await auth.createUserWithEmailAndPassword(
-        email: _emailController.text.trim(),
+        email: normalizedEmail,
         password: _passwordController.text,
       );
 
       final uid = credential.user!.uid;
+      await credential.user?.updateDisplayName(displayName);
 
       // Create UserModel in main firestore
       final userModel = UserModel(
         id: uid,
-        email: _emailController.text.trim(),
-        name: _nameController.text.trim(),
+        email: normalizedEmail,
+        name: displayName,
         role: _selectedRole,
         restaurantId: _selectedRole == 'restaurant_owner' ? _selectedRestaurantId : null,
         phone: _phoneController.text.trim().isNotEmpty ? _phoneController.text.trim() : null,
         stripeAccountId: (_selectedRole == 'livreur' && stripeAccountId.isNotEmpty) ? stripeAccountId : null,
         dateOfBirth: _selectedDateOfBirth,
         createdAt: DateTime.now(),
+        isActive: true,
       );
 
-      await FirebaseFirestore.instance.collection('users').doc(uid).set(userModel.toJson());
+      final payload = {
+        ...userModel.toJson(),
+        'isAdmin': isAdminRole,
+        'status': 'active',
+        'updatedAt': DateTime.now().toIso8601String(),
+      };
 
-      // Delete secondary app instance
-      await secondaryApp.delete();
+      await FirebaseFirestore.instance.collection('users').doc(uid).set(payload);
 
       if (mounted) {
         Navigator.of(context).pop(true); // Return success
@@ -149,6 +171,11 @@ class _CreateUserDialogState extends State<CreateUserDialog> {
         }
       }
     } finally {
+      if (secondaryApp != null) {
+        try {
+          await secondaryApp.delete();
+        } catch (_) {}
+      }
       if (mounted) setState(() => _isLoading = false);
     }
   }
@@ -173,9 +200,9 @@ class _CreateUserDialogState extends State<CreateUserDialog> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
-                      'Nouvel Utilisateur',
-                      style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold),
+                    Text(
+                      _selectedRole == 'admin' ? 'Nouvel Administrateur' : 'Nouvel Utilisateur',
+                      style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold),
                     ),
                     IconButton(
                       icon: const Icon(Icons.close, color: Colors.white54),
@@ -196,9 +223,38 @@ class _CreateUserDialogState extends State<CreateUserDialog> {
                   ),
                 _buildTextField('Nom Complet', _nameController, Icons.person),
                 const SizedBox(height: 16),
-                _buildTextField('Email', _emailController, Icons.email),
+                _buildTextField(
+                  'Email',
+                  _emailController,
+                  Icons.email,
+                  extraValidator: (val) {
+                    final v = (val ?? '').trim();
+                    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v)) {
+                      return 'Adresse e-mail invalide';
+                    }
+                    return null;
+                  },
+                ),
                 const SizedBox(height: 16),
-                _buildTextField('Mot de passe', _passwordController, Icons.lock, obscure: true),
+                _buildTextField(
+                  'Mot de passe',
+                  _passwordController,
+                  Icons.lock,
+                  obscure: _obscurePassword,
+                  suffixIcon: IconButton(
+                    icon: Icon(
+                      _obscurePassword ? Icons.visibility : Icons.visibility_off,
+                      color: Colors.white54,
+                    ),
+                    onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                  ),
+                  extraValidator: (val) {
+                    if ((val ?? '').length < 6) {
+                      return 'Minimum 6 caractères requis';
+                    }
+                    return null;
+                  },
+                ),
                 const SizedBox(height: 16),
                 const Text('Type de compte :', style: TextStyle(color: Colors.white70)),
                 const SizedBox(height: 8),
@@ -211,15 +267,46 @@ class _CreateUserDialogState extends State<CreateUserDialog> {
                     focusedBorder: OutlineInputBorder(borderSide: const BorderSide(color: AppTheme.emeraldGreen), borderRadius: BorderRadius.circular(12)),
                   ),
                   items: const [
+                    DropdownMenuItem(
+                      value: 'admin',
+                      child: Text(
+                        'Administrateur',
+                        style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold),
+                      ),
+                    ),
                     DropdownMenuItem(value: 'restaurant_owner', child: Text('Restaurateur', style: TextStyle(color: Colors.white))),
                     DropdownMenuItem(value: 'livreur', child: Text('Livreur', style: TextStyle(color: Colors.white))),
                   ],
                   onChanged: (val) {
-                    setState(() => _selectedRole = val!);
+                    if (val != null) setState(() => _selectedRole = val);
                   },
                 ),
                 const SizedBox(height: 16),
-                if (_selectedRole == 'restaurant_owner') ...[
+                if (_selectedRole == 'admin') ...[
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.redAccent.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: Colors.redAccent.withValues(alpha: 0.45)),
+                    ),
+                    child: const Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(Icons.admin_panel_settings, color: Colors.redAccent, size: 20),
+                        SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Ce compte disposera d\'un accès complet au portail Super Administration (restaurants, commandes, paiements Stripe, utilisateurs et configuration).',
+                            style: TextStyle(color: Colors.white70, fontSize: 12.5, height: 1.35),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  _buildTextField('Téléphone (optionnel)', _phoneController, Icons.phone, requiredField: false),
+                ] else if (_selectedRole == 'restaurant_owner') ...[
                   const Text('Assigner à un restaurant :', style: TextStyle(color: Colors.white70)),
                   const SizedBox(height: 8),
                   _buildRestaurantDropdown(),
@@ -308,6 +395,7 @@ class _CreateUserDialogState extends State<CreateUserDialog> {
     IconData icon, {
     bool obscure = false,
     bool requiredField = true,
+    Widget? suffixIcon,
     String? Function(String?)? extraValidator,
   }) {
     return TextFormField(
@@ -322,6 +410,7 @@ class _CreateUserDialogState extends State<CreateUserDialog> {
         labelText: label,
         labelStyle: const TextStyle(color: Colors.white54),
         prefixIcon: Icon(icon, color: Colors.white54),
+        suffixIcon: suffixIcon,
         enabledBorder: OutlineInputBorder(
           borderSide: const BorderSide(color: Colors.white24),
           borderRadius: BorderRadius.circular(12),

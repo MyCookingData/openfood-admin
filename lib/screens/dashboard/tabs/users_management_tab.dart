@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../../../services/admin_account_helper.dart';
 import '../../../services/user_admin_service.dart';
 import '../../../theme/app_theme.dart';
 import '../../../widgets/glass_container.dart';
@@ -8,11 +9,46 @@ import '../../../widgets/stripe_connect_onboarding_panel.dart';
 import 'package:openfood_models/openfood_models.dart';
 import 'create_user_dialog.dart';
 
-class UsersManagementTab extends StatelessWidget {
+class UsersManagementTab extends StatefulWidget {
   const UsersManagementTab({super.key});
 
   @override
+  State<UsersManagementTab> createState() => _UsersManagementTabState();
+}
+
+class _UsersManagementTabState extends State<UsersManagementTab> {
+  final _searchCtrl = TextEditingController();
+  String _roleFilter = 'all';
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _openCreateDialog({String initialRole = 'restaurant_owner'}) async {
+    final created = await showDialog<bool>(
+      context: context,
+      builder: (context) => CreateUserDialog(initialRole: initialRole),
+    );
+    if (created == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            initialRole == 'admin'
+                ? 'Compte administrateur créé avec succès.'
+                : 'Compte utilisateur créé avec succès.',
+          ),
+          backgroundColor: AppTheme.emeraldGreen,
+        ),
+      );
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final currentUid = FirebaseAuth.instance.currentUser?.uid;
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final isMobile = constraints.maxWidth < 700;
@@ -23,7 +59,7 @@ class UsersManagementTab extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Wrap(
-                spacing: 16,
+                spacing: 12,
                 runSpacing: 12,
                 alignment: WrapAlignment.spaceBetween,
                 crossAxisAlignment: WrapCrossAlignment.center,
@@ -36,25 +72,65 @@ class UsersManagementTab extends StatelessWidget {
                       color: Colors.white,
                     ),
                   ),
-                  ElevatedButton.icon(
-                    onPressed: () {
-                      showDialog(
-                        context: context,
-                        builder: (context) => const CreateUserDialog(),
-                      );
-                    },
-                    icon: const Icon(Icons.person_add, size: 18),
-                    label: Text(isMobile ? 'Nouveau' : 'Nouvel Utilisateur'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.emeraldGreen,
-                      foregroundColor: Colors.white,
-                      padding: EdgeInsets.symmetric(horizontal: isMobile ? 14 : 24, vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    ),
-                  )
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 8,
+                    children: [
+                      ElevatedButton.icon(
+                        onPressed: () => _openCreateDialog(initialRole: 'admin'),
+                        icon: const Icon(Icons.admin_panel_settings, size: 18),
+                        label: Text(isMobile ? 'Admin' : 'Nouvel Admin'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.redAccent.shade200,
+                          foregroundColor: Colors.white,
+                          padding: EdgeInsets.symmetric(horizontal: isMobile ? 12 : 20, vertical: 14),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                      ),
+                      ElevatedButton.icon(
+                        onPressed: () => _openCreateDialog(),
+                        icon: const Icon(Icons.person_add, size: 18),
+                        label: Text(isMobile ? 'Nouveau' : 'Nouvel Utilisateur'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.emeraldGreen,
+                          foregroundColor: Colors.white,
+                          padding: EdgeInsets.symmetric(horizontal: isMobile ? 14 : 24, vertical: 14),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
+              TextField(
+                controller: _searchCtrl,
+                style: const TextStyle(color: Colors.white, fontSize: 14),
+                decoration: InputDecoration(
+                  hintText: 'Rechercher par nom ou e-mail...',
+                  hintStyle: const TextStyle(color: Colors.white38),
+                  prefixIcon: const Icon(Icons.search, color: Colors.white54, size: 20),
+                  suffixIcon: _searchCtrl.text.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(Icons.clear, color: Colors.white54, size: 18),
+                          onPressed: () => setState(() => _searchCtrl.clear()),
+                        )
+                      : null,
+                  isDense: true,
+                  filled: true,
+                  fillColor: Colors.black.withValues(alpha: 0.2),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: AppTheme.emeraldGreen),
+                  ),
+                ),
+                onChanged: (_) => setState(() {}),
+              ),
+              const SizedBox(height: 12),
               Expanded(
                 child: StreamBuilder<QuerySnapshot>(
                   stream: FirebaseFirestore.instance.collection('users').snapshots(),
@@ -62,103 +138,180 @@ class UsersManagementTab extends StatelessWidget {
                     if (snapshot.hasError) return Center(child: Text('Erreur: ${snapshot.error}', style: const TextStyle(color: Colors.red)));
                     if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator(color: AppTheme.emeraldGreen));
 
-                    final users = snapshot.data?.docs.map((doc) {
-                      final data = doc.data() as Map<String, dynamic>;
+                    final allUsers = snapshot.data?.docs.map((doc) {
+                      final data = Map<String, dynamic>.from(doc.data() as Map<String, dynamic>);
                       data['id'] = doc.id;
+                      if (AdminAccountHelper.isUserDataAdmin(data) && !AdminAccountHelper.isAdminRole(data['role']?.toString())) {
+                        data['role'] = 'admin';
+                      }
+                      if (AdminAccountHelper.isUserDataDisabled(data)) {
+                        data['isActive'] = false;
+                      }
                       return UserModel.fromJson(data);
                     }).toList() ?? [];
 
-                    if (users.isEmpty) {
-                      return const GlassContainer(
-                        padding: EdgeInsets.all(24),
-                        child: Center(
-                          child: Text("Aucun utilisateur trouvé.", style: TextStyle(color: Colors.white70)),
+                    final adminCount = AdminAccountHelper.filterUsers(allUsers, roleFilter: 'admin', searchQuery: '').length;
+                    final restoCount = AdminAccountHelper.filterUsers(allUsers, roleFilter: 'restaurant_owner', searchQuery: '').length;
+                    final driverCount = AdminAccountHelper.filterUsers(allUsers, roleFilter: 'livreur', searchQuery: '').length;
+                    final customerCount = AdminAccountHelper.filterUsers(allUsers, roleFilter: 'customer', searchQuery: '').length;
+
+                    final users = AdminAccountHelper.filterUsers(
+                      allUsers,
+                      roleFilter: _roleFilter,
+                      searchQuery: _searchCtrl.text,
+                    )..sort((a, b) {
+                        final aAdmin = AdminAccountHelper.isAdminRole(a.role) ? 0 : 1;
+                        final bAdmin = AdminAccountHelper.isAdminRole(b.role) ? 0 : 1;
+                        if (aAdmin != bAdmin) return aAdmin.compareTo(bAdmin);
+                        return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+                      });
+
+                    Widget buildFilterChip(String key, String label, Color accent) {
+                      final selected = _roleFilter == key;
+                      return ChoiceChip(
+                        label: Text(
+                          label,
+                          style: TextStyle(
+                            color: selected ? Colors.white : Colors.white70,
+                            fontSize: 12,
+                            fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+                          ),
                         ),
+                        selected: selected,
+                        selectedColor: accent.withValues(alpha: 0.35),
+                        backgroundColor: Colors.black26,
+                        side: BorderSide(
+                          color: selected ? accent : Colors.white24,
+                        ),
+                        onSelected: (_) => setState(() => _roleFilter = key),
                       );
                     }
 
-                    return ListView.builder(
-                      itemCount: users.length,
-                      itemBuilder: (context, index) {
-                        final user = users[index];
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 12.0),
-                          child: InkWell(
-                            onTap: () => _showUserDetails(context, user),
-                            borderRadius: BorderRadius.circular(16),
-                            child: GlassContainer(
-                              padding: EdgeInsets.all(isMobile ? 12 : 16),
-                              child: Row(
-                                children: [
-                                  CircleAvatar(
-                                    backgroundColor: _getRoleColor(user.role).withValues(alpha: 0.2),
-                                    child: Icon(Icons.person, color: _getRoleColor(user.role)),
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            buildFilterChip('all', 'Tous (${allUsers.length})', AppTheme.emeraldGreen),
+                            buildFilterChip('admin', 'Administrateurs ($adminCount)', Colors.redAccent),
+                            buildFilterChip('restaurant_owner', 'Restaurateurs ($restoCount)', Colors.amber),
+                            buildFilterChip('livreur', 'Livreurs ($driverCount)', Colors.blueAccent),
+                            buildFilterChip('customer', 'Clients ($customerCount)', Colors.tealAccent),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Expanded(
+                          child: users.isEmpty
+                              ? const GlassContainer(
+                                  padding: EdgeInsets.all(24),
+                                  child: Center(
+                                    child: Text("Aucun utilisateur trouvé pour ce filtre.", style: TextStyle(color: Colors.white70)),
                                   ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Wrap(
-                                          spacing: 8,
-                                          crossAxisAlignment: WrapCrossAlignment.center,
-                                          children: [
-                                            Text(
-                                              user.name.isNotEmpty ? user.name : 'Utilisateur Anonyme', 
-                                              style: TextStyle(color: Colors.white, fontSize: isMobile ? 15 : 18, fontWeight: FontWeight.bold),
-                                            ),
-                                            if (!user.isActive)
-                                              Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                                decoration: BoxDecoration(color: Colors.redAccent.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(4)),
-                                                child: const Text('DÉSACTIVÉ', style: TextStyle(color: Colors.redAccent, fontSize: 10, fontWeight: FontWeight.bold)),
+                                )
+                              : ListView.builder(
+                                  itemCount: users.length,
+                                  itemBuilder: (context, index) {
+                                    final user = users[index];
+                                    final isAdmin = AdminAccountHelper.isAdminRole(user.role);
+                                    final isSelf = currentUid != null && currentUid == user.id;
+
+                                    return Padding(
+                                      padding: const EdgeInsets.only(bottom: 12.0),
+                                      child: InkWell(
+                                        onTap: () => _showUserDetails(context, user),
+                                        borderRadius: BorderRadius.circular(16),
+                                        child: GlassContainer(
+                                          padding: EdgeInsets.all(isMobile ? 12 : 16),
+                                          child: Row(
+                                            children: [
+                                              CircleAvatar(
+                                                backgroundColor: _getRoleColor(user.role).withValues(alpha: 0.2),
+                                                child: Icon(
+                                                  isAdmin ? Icons.admin_panel_settings : Icons.person,
+                                                  color: _getRoleColor(user.role),
+                                                ),
                                               ),
-                                            if (user.role.toLowerCase() == 'livreur')
+                                              const SizedBox(width: 12),
+                                              Expanded(
+                                                child: Column(
+                                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                                  children: [
+                                                    Wrap(
+                                                      spacing: 8,
+                                                      runSpacing: 4,
+                                                      crossAxisAlignment: WrapCrossAlignment.center,
+                                                      children: [
+                                                        Text(
+                                                          user.name.isNotEmpty ? user.name : 'Utilisateur Anonyme',
+                                                          style: TextStyle(color: Colors.white, fontSize: isMobile ? 15 : 18, fontWeight: FontWeight.bold),
+                                                        ),
+                                                        if (isSelf)
+                                                          Container(
+                                                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                            decoration: BoxDecoration(
+                                                              color: AppTheme.emeraldGreen.withValues(alpha: 0.2),
+                                                              borderRadius: BorderRadius.circular(4),
+                                                              border: Border.all(color: AppTheme.emeraldGreen.withValues(alpha: 0.6)),
+                                                            ),
+                                                            child: const Text('VOUS', style: TextStyle(color: AppTheme.emeraldGreen, fontSize: 10, fontWeight: FontWeight.bold)),
+                                                          ),
+                                                        if (!user.isActive)
+                                                          Container(
+                                                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                            decoration: BoxDecoration(color: Colors.redAccent.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(4)),
+                                                            child: const Text('DÉSACTIVÉ', style: TextStyle(color: Colors.redAccent, fontSize: 10, fontWeight: FontWeight.bold)),
+                                                          ),
+                                                        if (user.role.toLowerCase() == 'livreur')
+                                                          Container(
+                                                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                            decoration: BoxDecoration(
+                                                              color: (DriverPayoutHelper.isValidStripeAccountId(user.stripeAccountId)
+                                                                      ? AppTheme.emeraldGreen
+                                                                      : Colors.orangeAccent)
+                                                                  .withValues(alpha: 0.16),
+                                                              borderRadius: BorderRadius.circular(4),
+                                                            ),
+                                                            child: Text(
+                                                              DriverPayoutHelper.isValidStripeAccountId(user.stripeAccountId)
+                                                                  ? 'Stripe Connect OK'
+                                                                  : 'Stripe non configuré',
+                                                              style: TextStyle(
+                                                                color: DriverPayoutHelper.isValidStripeAccountId(user.stripeAccountId)
+                                                                    ? AppTheme.emeraldGreen
+                                                                    : Colors.orangeAccent,
+                                                                fontSize: 10,
+                                                                fontWeight: FontWeight.bold,
+                                                              ),
+                                                            ),
+                                                          ),
+                                                      ],
+                                                    ),
+                                                    const SizedBox(height: 2),
+                                                    Text(user.email, style: const TextStyle(color: Colors.white54, fontSize: 13), overflow: TextOverflow.ellipsis),
+                                                  ],
+                                                ),
+                                              ),
+                                              const SizedBox(width: 8),
                                               Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                                 decoration: BoxDecoration(
-                                                  color: (DriverPayoutHelper.isValidStripeAccountId(user.stripeAccountId)
-                                                          ? AppTheme.emeraldGreen
-                                                          : Colors.orangeAccent)
-                                                      .withValues(alpha: 0.16),
-                                                  borderRadius: BorderRadius.circular(4),
+                                                  color: _getRoleColor(user.role).withValues(alpha: 0.2),
+                                                  borderRadius: BorderRadius.circular(12),
+                                                  border: Border.all(color: _getRoleColor(user.role)),
                                                 ),
-                                                child: Text(
-                                                  DriverPayoutHelper.isValidStripeAccountId(user.stripeAccountId)
-                                                      ? 'Stripe Connect OK'
-                                                      : 'Stripe non configuré',
-                                                  style: TextStyle(
-                                                    color: DriverPayoutHelper.isValidStripeAccountId(user.stripeAccountId)
-                                                        ? AppTheme.emeraldGreen
-                                                        : Colors.orangeAccent,
-                                                    fontSize: 10,
-                                                    fontWeight: FontWeight.bold,
-                                                  ),
-                                                ),
+                                                child: Text(user.role.toUpperCase(), style: TextStyle(color: _getRoleColor(user.role), fontWeight: FontWeight.bold, fontSize: 11)),
                                               ),
-                                          ],
+                                            ],
+                                          ),
                                         ),
-                                        const SizedBox(height: 2),
-                                        Text(user.email, style: const TextStyle(color: Colors.white54, fontSize: 13), overflow: TextOverflow.ellipsis),
-                                      ],
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                    decoration: BoxDecoration(
-                                      color: _getRoleColor(user.role).withValues(alpha: 0.2),
-                                      borderRadius: BorderRadius.circular(12),
-                                      border: Border.all(color: _getRoleColor(user.role)),
-                                    ),
-                                    child: Text(user.role.toUpperCase(), style: TextStyle(color: _getRoleColor(user.role), fontWeight: FontWeight.bold, fontSize: 11)),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        );
-                      },
+                                      ),
+                                    );
+                                  },
+                                ),
+                        ),
+                      ],
                     );
                   },
                 ),
@@ -203,9 +356,248 @@ class _UserDetailsDialogState extends State<_UserDetailsDialog> {
   bool _isDeleting = false;
   bool _isSendingReset = false;
   bool _isSavingDob = false;
+  bool _isUpdatingRole = false;
   DateTime? _overrideDob;
+  String? _overrideName;
+  String? _overrideRole;
 
+  String get _effectiveName => _overrideName ?? widget.user.name;
+  String get _effectiveRole => _overrideRole ?? widget.user.role;
   DateTime? get _effectiveDob => _overrideDob ?? widget.user.dateOfBirth;
+
+  Future<void> _editDisplayName() async {
+    final ctrl = TextEditingController(text: _effectiveName);
+    final updated = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.darkBackground,
+        title: const Text('Modifier le nom', style: TextStyle(color: Colors.white)),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          style: const TextStyle(color: Colors.white),
+          decoration: const InputDecoration(
+            labelText: 'Nom complet',
+            labelStyle: TextStyle(color: Colors.white70),
+            enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: Colors.white24)),
+            focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.emeraldGreen)),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Annuler')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+            style: ElevatedButton.styleFrom(backgroundColor: AppTheme.emeraldGreen),
+            child: const Text('Enregistrer', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (updated == null || updated.isEmpty || !mounted) return;
+    try {
+      await FirebaseFirestore.instance.collection('users').doc(widget.user.id).set({
+        'name': updated,
+        'updatedAt': DateTime.now().toIso8601String(),
+      }, SetOptions(merge: true));
+      if (!mounted) return;
+      setState(() => _overrideName = updated);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Nom mis à jour.'), backgroundColor: AppTheme.emeraldGreen),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Erreur : $e'), backgroundColor: Colors.redAccent),
+      );
+    }
+  }
+
+  Future<void> _changeRoleWithConfirmation({required bool promoteToAdmin}) async {
+    final callerUid = FirebaseAuth.instance.currentUser?.uid;
+    if (!AdminAccountHelper.canMutateSelfOrTarget(callerUid: callerUid, targetUid: widget.user.id)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Impossible de modifier vos propres droits administrateur.'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+      return;
+    }
+
+    String targetRole = promoteToAdmin ? 'admin' : 'customer';
+    final displayName = _effectiveName.isNotEmpty ? _effectiveName : widget.user.email;
+
+    final confirmedRole = await showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          backgroundColor: AppTheme.darkBackground,
+          title: Row(
+            children: [
+              Icon(
+                promoteToAdmin ? Icons.admin_panel_settings : Icons.remove_moderator_outlined,
+                color: promoteToAdmin ? Colors.redAccent : Colors.orangeAccent,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  promoteToAdmin ? 'Promouvoir Administrateur' : 'Retirer les droits Admin',
+                  style: const TextStyle(color: Colors.white, fontSize: 18),
+                ),
+              ),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                promoteToAdmin
+                    ? 'Donner les droits Super Administrateur complets à "$displayName" ?'
+                    : 'Retirer les droits administrateur de "$displayName" et attribuer un nouveau rôle :',
+                style: const TextStyle(color: Colors.white70, fontSize: 13.5),
+              ),
+              if (!promoteToAdmin) ...[
+                const SizedBox(height: 14),
+                DropdownButtonFormField<String>(
+                  initialValue: targetRole,
+                  dropdownColor: AppTheme.lighterDarkBackground,
+                  style: const TextStyle(color: Colors.white),
+                  decoration: const InputDecoration(
+                    labelText: 'Nouveau rôle',
+                    labelStyle: TextStyle(color: Colors.white70),
+                    enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: Colors.white24)),
+                    focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.emeraldGreen)),
+                  ),
+                  items: const [
+                    DropdownMenuItem(value: 'customer', child: Text('Client')),
+                    DropdownMenuItem(value: 'restaurant_owner', child: Text('Restaurateur')),
+                    DropdownMenuItem(value: 'livreur', child: Text('Livreur')),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) setDialogState(() => targetRole = v);
+                  },
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Annuler')),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, targetRole),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: promoteToAdmin ? Colors.redAccent : Colors.orangeAccent,
+              ),
+              child: Text(
+                promoteToAdmin ? 'Promouvoir' : 'Confirmer',
+                style: const TextStyle(color: Colors.white),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (confirmedRole == null || !mounted) return;
+    setState(() => _isUpdatingRole = true);
+    try {
+      final payload = AdminAccountHelper.buildRoleUpdatePayload(confirmedRole);
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(widget.user.id)
+          .set(payload, SetOptions(merge: true));
+      if (!mounted) return;
+      setState(() => _overrideRole = confirmedRole);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            confirmedRole == 'admin'
+                ? '"$displayName" est désormais Administrateur.'
+                : 'Droits administrateur retirés (rôle : $confirmedRole).',
+          ),
+          backgroundColor: AppTheme.emeraldGreen,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Erreur : $e'), backgroundColor: Colors.redAccent),
+      );
+    } finally {
+      if (mounted) setState(() => _isUpdatingRole = false);
+    }
+  }
+
+  Widget _buildRoleManagementSection(bool isSelf) {
+    final isAdmin = AdminAccountHelper.isAdminRole(_effectiveRole);
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: (isAdmin ? Colors.redAccent : AppTheme.emeraldGreen).withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: (isAdmin ? Colors.redAccent : AppTheme.emeraldGreen).withValues(alpha: 0.35),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                isAdmin ? Icons.admin_panel_settings : Icons.verified_user_outlined,
+                color: isAdmin ? Colors.redAccent : AppTheme.emeraldGreen,
+                size: 18,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Rôle : ${_effectiveRole.toUpperCase()}${isSelf ? ' (Votre compte)' : ''}',
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13.5),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: Tooltip(
+              message: isSelf
+                  ? 'Impossible de modifier vos propres droits administrateur.'
+                  : (isAdmin ? 'Retirer l\'accès administrateur' : 'Accorder l\'accès Super Administration'),
+              child: ElevatedButton.icon(
+                onPressed: (_isUpdatingRole || _isDeleting || isSelf)
+                    ? null
+                    : () => _changeRoleWithConfirmation(promoteToAdmin: !isAdmin),
+                icon: _isUpdatingRole
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      )
+                    : Icon(
+                        isAdmin ? Icons.remove_moderator_outlined : Icons.admin_panel_settings,
+                        size: 16,
+                      ),
+                label: Text(
+                  isSelf
+                      ? 'Compte administrateur actif'
+                      : (isAdmin ? 'Retirer droits Admin' : 'Promouvoir Admin'),
+                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: isAdmin ? Colors.orange.shade800 : Colors.redAccent,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   int _computeAge(DateTime dob) {
     final now = DateTime.now();
@@ -297,7 +689,19 @@ class _UserDetailsDialogState extends State<_UserDetailsDialog> {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(widget.user.name.isNotEmpty ? widget.user.name : 'Anonyme', style: TextStyle(fontSize: isMobile ? 18 : 22, fontWeight: FontWeight.bold, color: Colors.white)),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(_effectiveName.isNotEmpty ? _effectiveName : 'Anonyme', style: TextStyle(fontSize: isMobile ? 18 : 22, fontWeight: FontWeight.bold, color: Colors.white)),
+                              IconButton(
+                                tooltip: 'Modifier le nom',
+                                icon: const Icon(Icons.edit, color: Colors.white54, size: 16),
+                                padding: const EdgeInsets.only(left: 6),
+                                constraints: const BoxConstraints(),
+                                onPressed: _editDisplayName,
+                              ),
+                            ],
+                          ),
                           Text(widget.user.email, style: const TextStyle(color: Colors.white70, fontSize: 13)),
                         ],
                       ),
@@ -324,10 +728,15 @@ class _UserDetailsDialogState extends State<_UserDetailsDialog> {
                           onPressed: (_isDeleting || _isSendingReset) ? null : _sendPasswordResetEmail,
                         ),
                       if (widget.user.isActive)
-                        TextButton.icon(
-                          icon: const Icon(Icons.block, color: Colors.orange, size: 16),
-                          label: const Text('Désactiver', style: TextStyle(color: Colors.orange, fontSize: 13)),
-                          onPressed: (_isDeleting || _isSendingReset) ? null : () => _toggleUserStatus(context, false),
+                        Tooltip(
+                          message: isSelf
+                              ? 'Impossible de désactiver votre propre compte administrateur actif.'
+                              : 'Désactiver ce compte',
+                          child: TextButton.icon(
+                            icon: Icon(Icons.block, color: isSelf ? Colors.white30 : Colors.orange, size: 16),
+                            label: Text('Désactiver', style: TextStyle(color: isSelf ? Colors.white30 : Colors.orange, fontSize: 13)),
+                            onPressed: (_isDeleting || _isSendingReset || isSelf) ? null : () => _toggleUserStatus(context, false),
+                          ),
                         )
                       else
                         TextButton.icon(
@@ -386,6 +795,8 @@ class _UserDetailsDialogState extends State<_UserDetailsDialog> {
                     if (isMobile) {
                       return ListView(
                         children: [
+                          _buildRoleManagementSection(isSelf),
+                          const Divider(color: Colors.white24, height: 24),
                           const Text('Historique des commandes', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
                           const SizedBox(height: 8),
                           if (orders.isEmpty)
@@ -486,6 +897,8 @@ class _UserDetailsDialogState extends State<_UserDetailsDialog> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
+                                _buildRoleManagementSection(isSelf),
+                                const Divider(color: Colors.white24, height: 24),
                                 const Text('Carnet d\'Adresses (Récentes)', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
                                 const SizedBox(height: 12),
                                 if (uniqueAddresses.isEmpty)
@@ -645,8 +1058,24 @@ class _UserDetailsDialogState extends State<_UserDetailsDialog> {
   }
 
   Future<void> _toggleUserStatus(BuildContext context, bool newStatus) async {
+    if (!newStatus &&
+        !AdminAccountHelper.canMutateSelfOrTarget(
+          callerUid: FirebaseAuth.instance.currentUser?.uid,
+          targetUid: widget.user.id,
+        )) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Impossible de désactiver votre propre compte administrateur actif.'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+      return;
+    }
     try {
-      await FirebaseFirestore.instance.collection('users').doc(widget.user.id).update({'isActive': newStatus});
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(widget.user.id)
+          .set(AdminAccountHelper.buildStatusUpdatePayload(newStatus), SetOptions(merge: true));
       if (context.mounted) {
         Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(
