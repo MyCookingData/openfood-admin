@@ -259,6 +259,39 @@ class InventorySyncService {
     );
   }
 
+  /// Met à jour la disponibilité de plusieurs plats d'un même restaurant en masse
+  /// en réutilisant [setProductAvailability] afin de préserver la synchronisation
+  /// complète avec `inventory_items`, les formules menus et les options de plats.
+  static Future<InventoryToggleResult> setProductsAvailabilityBulk({
+    required String restaurantId,
+    String? restaurantName,
+    required List<ProductModel> products,
+    required bool isAvailable,
+  }) async {
+    int menuOptionsUpdated = 0;
+    int productOptionsUpdated = 0;
+    int productsUpdated = 0;
+
+    final targets = products.where((p) => p.isAvailable != isAvailable).toList();
+    for (final product in targets) {
+      final res = await setProductAvailability(
+        restaurantId: restaurantId,
+        restaurantName: restaurantName,
+        product: product,
+        isAvailable: isAvailable,
+      );
+      menuOptionsUpdated += res.menuOptionsUpdated;
+      productOptionsUpdated += res.productOptionsUpdated;
+      productsUpdated += res.productsUpdated;
+    }
+
+    return InventoryToggleResult(
+      menuOptionsUpdated: menuOptionsUpdated,
+      productOptionsUpdated: productOptionsUpdated,
+      productsUpdated: productsUpdated,
+    );
+  }
+
   /// Synchronise toutes les options (types de menus + options de plats) et produits directs
   /// d'un restaurant avec `inventory_items` :
   /// - Déduplique les `inventory_items` de même nom normalisé (priorité à la rupture)

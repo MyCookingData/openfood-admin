@@ -56,13 +56,25 @@ class RestaurantPlansService {
     return cleaned;
   }
 
+  static Future<RestaurantPlanModel?> fetchDefaultPlan() async {
+    final snap = await _col.where('isDefault', isEqualTo: true).get();
+    final plans = snap.docs.map((doc) {
+      final data = Map<String, dynamic>.from(doc.data());
+      data['id'] = doc.id;
+      return RestaurantPlanModel.fromJson(data);
+    }).toList();
+    return RestaurantPlanHelper.resolveDefaultPlan(plans);
+  }
+
   /// Creates or updates a plan. Optionally propagates template & fee fields to all
   /// restaurants currently assigned to this plan while preserving each restaurant's
-  /// durationType / startedAt / expiresAt settings.
+  /// durationType / startedAt / expiresAt settings, and/or to unassigned restaurants
+  /// inheriting the default plan (`planId == null`).
   static Future<int> savePlan(
     RestaurantPlanModel plan, {
     bool isNew = false,
     bool propagateToAssignedRestaurants = false,
+    bool propagateToUnassignedDefaultRestaurants = false,
   }) async {
     final docId = plan.id.trim().isNotEmpty
         ? plan.id.trim()
@@ -92,7 +104,7 @@ class RestaurantPlansService {
 
     batch.set(_col.doc(finalDocId), payload, SetOptions(merge: true));
 
-    int propagatedCount = 0;
+    final updatedRestoIds = <String>{};
     if (propagateToAssignedRestaurants && !isNew) {
       final restosSnap = await FirebaseFirestore.instance
           .collection('restaurants')
@@ -101,21 +113,62 @@ class RestaurantPlansService {
       final templateFields = buildTemplatePropagationMap(savedPlan);
       for (final rDoc in restosSnap.docs) {
         batch.update(rDoc.reference, templateFields);
-        propagatedCount++;
+        updatedRestoIds.add(rDoc.id);
+      }
+    }
+
+    if (savedPlan.isDefault && propagateToUnassignedDefaultRestaurants) {
+      final allRestosSnap =
+          await FirebaseFirestore.instance.collection('restaurants').get();
+      final defaultFields = buildDefaultPlanUnassignedUpdateMap(savedPlan);
+      for (final rDoc in allRestosSnap.docs) {
+        if (updatedRestoIds.contains(rDoc.id)) continue;
+        final rawPlanId = rDoc.data()['planId']?.toString().trim() ?? '';
+        if (rawPlanId.isEmpty) {
+          batch.update(rDoc.reference, defaultFields);
+          updatedRestoIds.add(rDoc.id);
+        }
       }
     }
 
     await batch.commit();
-    return propagatedCount;
+    return updatedRestoIds.length;
   }
 
-  static Future<void> setDefaultPlan(String planId) async {
+  static Future<int> setDefaultPlan(
+    String planId, {
+    bool applyToUnassignedRestaurants = true,
+  }) async {
     final snap = await _col.get();
     final batch = FirebaseFirestore.instance.batch();
+    RestaurantPlanModel? chosenPlan;
     for (final d in snap.docs) {
-      batch.update(d.reference, {'isDefault': d.id == planId});
+      final isChosen = d.id == planId;
+      batch.update(d.reference, {'isDefault': isChosen});
+      if (isChosen) {
+        final data = Map<String, dynamic>.from(d.data());
+        data['id'] = d.id;
+        data['isDefault'] = true;
+        chosenPlan = RestaurantPlanModel.fromJson(data);
+      }
     }
+
+    int updatedCount = 0;
+    if (applyToUnassignedRestaurants && chosenPlan != null) {
+      final allRestosSnap =
+          await FirebaseFirestore.instance.collection('restaurants').get();
+      final defaultFields = buildDefaultPlanUnassignedUpdateMap(chosenPlan);
+      for (final rDoc in allRestosSnap.docs) {
+        final rawPlanId = rDoc.data()['planId']?.toString().trim() ?? '';
+        if (rawPlanId.isEmpty) {
+          batch.update(rDoc.reference, defaultFields);
+          updatedCount++;
+        }
+      }
+    }
+
     await batch.commit();
+    return updatedCount;
   }
 
   static Future<void> seedDefaultPlans() async {
@@ -143,22 +196,36 @@ class RestaurantPlansService {
   }) async {
     final batch = FirebaseFirestore.instance.batch();
     if (detachAssignedRestaurants) {
+      final otherPlansSnap = await _col.get();
+      final otherPlans = otherPlansSnap.docs
+          .where((d) => d.id != planId)
+          .map((d) {
+            final data = Map<String, dynamic>.from(d.data());
+            data['id'] = d.id;
+            return RestaurantPlanModel.fromJson(data);
+          })
+          .toList();
+      final fallbackDefault = RestaurantPlanHelper.resolveDefaultPlan(otherPlans);
+
       final restosSnap = await FirebaseFirestore.instance
           .collection('restaurants')
           .where('planId', isEqualTo: planId)
           .get();
+      final detachMap = fallbackDefault != null
+          ? buildDefaultPlanUnassignedUpdateMap(fallbackDefault)
+          : <String, dynamic>{
+              'planId': null,
+              'planName': null,
+              'planBadgeLabel': null,
+              'planBadgeColor': null,
+              'planBadgeIcon': null,
+              'planDurationType': PlanDurationTypes.infinite,
+              'planExpiresAt': null,
+              'planHighlightPriority': 0,
+              'planFeaturedInApp': false,
+            };
       for (final rDoc in restosSnap.docs) {
-        batch.update(rDoc.reference, {
-          'planId': null,
-          'planName': null,
-          'planBadgeLabel': null,
-          'planBadgeColor': null,
-          'planBadgeIcon': null,
-          'planDurationType': PlanDurationTypes.infinite,
-          'planExpiresAt': null,
-          'planHighlightPriority': 0,
-          'planFeaturedInApp': false,
-        });
+        batch.update(rDoc.reference, detachMap);
       }
     }
     batch.delete(_col.doc(planId));
@@ -194,6 +261,29 @@ class RestaurantPlansService {
       'stripeFeeMode':
           RestaurantFeeShareRule.normalizeStripeFeeMode(plan.stripeFeeMode),
       'restaurantReceivesDeliveryFee': plan.restaurantReceivesDeliveryFee,
+    };
+  }
+
+  /// Update map applied to restaurants with NO specific plan assigned (`planId: null`),
+  /// keeping `planId: null` so they continue inheriting future edits or changes to the default plan.
+  static Map<String, dynamic> buildDefaultPlanUnassignedUpdateMap(
+    RestaurantPlanModel plan,
+  ) {
+    final rule = plan.feeShareRule;
+    return {
+      ...buildTemplatePropagationMap(plan),
+      'planId': null,
+      'planDurationType': PlanDurationTypes.infinite,
+      'planExpiresAt': null,
+      'planFallbackFeeShareMode':
+          RestaurantFeeShareRule.normalizeMode(rule.feeShareMode),
+      'planFallbackCommissionPercent':
+          RestaurantFeeShareRule.sanitizePercent(rule.platformCommissionPercent),
+      'planFallbackCommissionFixed':
+          RestaurantFeeShareRule.sanitizeFixed(rule.platformCommissionFixed),
+      'planFallbackStripeFeeMode':
+          RestaurantFeeShareRule.normalizeStripeFeeMode(rule.stripeFeeMode),
+      'planFallbackReceivesDeliveryFee': rule.restaurantReceivesDeliveryFee,
     };
   }
 

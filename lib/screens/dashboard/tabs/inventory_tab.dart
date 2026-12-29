@@ -19,6 +19,8 @@ class InventoryTab extends StatefulWidget {
 class _InventoryTabState extends State<InventoryTab> {
   String? _selectedRestaurantId;
   String _searchQuery = '';
+  String? _selectedTag;
+  bool _isBulkUpdating = false;
   _InventoryStockFilter _filter = _InventoryStockFilter.all;
   _InventoryViewMode _viewMode = _InventoryViewMode.optionsAndMenus;
   final Set<String> _busyItemIds = {};
@@ -301,7 +303,12 @@ class _InventoryTabState extends State<InventoryTab> {
                           );
                         }).toList(),
                         onChanged: (val) {
-                          if (val != null) setState(() => _selectedRestaurantId = val);
+                          if (val != null) {
+                            setState(() {
+                              _selectedRestaurantId = val;
+                              _selectedTag = null;
+                            });
+                          }
                         },
                       ),
                     ),
@@ -338,7 +345,7 @@ class _InventoryTabState extends State<InventoryTab> {
                             isDense: true,
                             prefixIcon: const Icon(Icons.search, color: Colors.white54, size: 18),
                             hintText: _viewMode == _InventoryViewMode.dishes
-                                ? 'Rechercher un plat...'
+                                ? 'Rechercher un plat, catégorie ou tag (ex : saumon, viande hachée)...'
                                 : 'Rechercher un article (ex: Coca, Frites...)',
                             hintStyle: const TextStyle(color: Colors.white38, fontSize: 13),
                             enabledBorder: const OutlineInputBorder(borderSide: BorderSide(color: Colors.white24)),
@@ -577,6 +584,78 @@ class _InventoryTabState extends State<InventoryTab> {
     }
   }
 
+  Future<void> _bulkToggleProducts(
+    RestaurantModel resto,
+    List<ProductModel> products,
+    bool isAvailable,
+  ) async {
+    final targets = products.where((p) => p.isAvailable != isAvailable).toList();
+    if (targets.isEmpty || _isBulkUpdating) return;
+
+    if (targets.length > 1) {
+      final actionLabel = isAvailable ? 'remettre en stock' : 'mettre en rupture';
+      final confirm = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: AppTheme.darkBackground,
+          title: Text(
+            isAvailable ? 'Remettre en stock en masse ?' : 'Mettre en rupture en masse ?',
+            style: const TextStyle(color: Colors.white),
+          ),
+          content: Text(
+            'Voulez-vous $actionLabel ${targets.length} plat(s)'
+            '${_selectedTag != null ? ' avec le tag « $_selectedTag »' : ''} pour ${resto.name} ?',
+            style: const TextStyle(color: Colors.white70),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Annuler', style: TextStyle(color: Colors.white54)),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: isAvailable ? AppTheme.emeraldGreen : Colors.redAccent,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(isAvailable ? 'Remettre en stock' : 'Mettre en rupture'),
+            ),
+          ],
+        ),
+      );
+      if (confirm != true) return;
+    }
+
+    setState(() => _isBulkUpdating = true);
+    try {
+      final res = await InventorySyncService.setProductsAvailabilityBulk(
+        restaurantId: resto.id,
+        restaurantName: resto.name,
+        products: targets,
+        isAvailable: isAvailable,
+      );
+      if (!mounted) return;
+      final stateLabel = isAvailable ? 'remis en stock' : 'mis en rupture';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${res.productsUpdated} plat(s) $stateLabel'
+            '${(res.menuOptionsUpdated > 0 || res.productOptionsUpdated > 0) ? ' • ${res.menuOptionsUpdated} option(s) menu, ${res.productOptionsUpdated} option(s) plat synchronisées' : ''}',
+          ),
+          backgroundColor: isAvailable ? AppTheme.emeraldGreen : Colors.orangeAccent,
+          duration: const Duration(seconds: 3),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Erreur mise à jour en masse : $e'), backgroundColor: Colors.redAccent),
+      );
+    } finally {
+      if (mounted) setState(() => _isBulkUpdating = false);
+    }
+  }
+
   Widget _buildDishesView(
     RestaurantModel resto,
     List<ProductModel> allProducts,
@@ -599,11 +678,13 @@ class _InventoryTabState extends State<InventoryTab> {
       );
     }
 
-    final normSearch = InventorySyncHelper.normalizeName(_searchQuery);
+    final tagSummaries = ProductTagHelper.summarizeTags(allProducts);
     final filtered = allProducts.where((p) {
-      if (normSearch.isNotEmpty &&
-          !InventorySyncHelper.normalizeName(p.name).contains(normSearch) &&
-          !InventorySyncHelper.normalizeName(p.category).contains(normSearch)) {
+      if (_selectedTag != null && !ProductTagHelper.productHasTag(p, _selectedTag!)) {
+        return false;
+      }
+      if (_searchQuery.trim().isNotEmpty &&
+          !ProductTagHelper.productMatchesSearch(p, _searchQuery)) {
         return false;
       }
       return switch (_filter) {
@@ -614,123 +695,279 @@ class _InventoryTabState extends State<InventoryTab> {
     }).toList()
       ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
 
-    if (filtered.isEmpty) {
-      return const GlassContainer(
-        padding: EdgeInsets.all(24),
-        child: Center(
-          child: Text('Aucun plat ne correspond aux filtres.', style: TextStyle(color: Colors.white60, fontSize: 15)),
-        ),
-      );
-    }
+    final hasActiveTagOrSearch =
+        _searchQuery.trim().isNotEmpty || _selectedTag != null;
+    final availCount = filtered.where((p) => p.isAvailable).length;
+    final oosCount = filtered.length - availCount;
 
-    return ListView.separated(
-      itemCount: filtered.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 10),
-      itemBuilder: (context, index) {
-        final product = filtered[index];
-        final isBusy = _busyItemIds.contains('prod:${product.id}');
-        final menuCount = product.menuConfigs.where((c) => c.enabled).length;
-
-        return GlassContainer(
-          padding: const EdgeInsets.all(12),
-          child: Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (tagSummaries.isNotEmpty) ...[
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: product.image.isNotEmpty
-                    ? Image.network(
-                        product.image,
-                        width: 48,
-                        height: 48,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => const Icon(Icons.fastfood, color: Colors.white54, size: 32),
-                      )
-                    : Container(
-                        width: 48,
-                        height: 48,
-                        color: Colors.white10,
-                        child: const Icon(Icons.fastfood, color: AppTheme.emeraldGreen, size: 24),
-                      ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      product.name,
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
-                    ),
-                    const SizedBox(height: 4),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 4,
-                      children: [
-                        Text(
-                          product.category,
-                          style: const TextStyle(color: Colors.white54, fontSize: 12),
-                        ),
-                        if (menuCount > 0)
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                            decoration: BoxDecoration(
-                              color: Colors.amberAccent.withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              '$menuCount formule(s) menu',
-                              style: const TextStyle(color: Colors.amberAccent, fontSize: 10.5, fontWeight: FontWeight.w600),
-                            ),
-                          ),
-                        if (product.hasManualBadge)
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                            decoration: BoxDecoration(
-                              color: Color(ProductBadgeHelper.parseHexColorInt(product.badgeColorHex)),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              product.badgeText,
-                              style: TextStyle(
-                                color: ProductBadgeHelper.useDarkTextForHex(product.badgeColorHex)
-                                    ? const Color(0xFF111827)
-                                    : Colors.white,
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              if (!isMobile) ...[
-                Text(
-                  product.isAvailable ? 'En Stock' : 'Rupture',
-                  style: TextStyle(
-                    color: product.isAvailable ? AppTheme.emeraldGreen : Colors.redAccent,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 12.5,
+              const Icon(Icons.sell_outlined, color: Colors.cyanAccent, size: 15),
+              ...tagSummaries.map((s) {
+                final isSelected = _selectedTag != null &&
+                    ProductTagHelper.normalizeKey(_selectedTag!) ==
+                        ProductTagHelper.normalizeKey(s.tag);
+                final hasOos = s.outOfStockCount > 0;
+                return ChoiceChip(
+                  label: Text(
+                    hasOos
+                        ? '${s.tag} (${s.totalCount} • ${s.outOfStockCount} rupt.)'
+                        : '${s.tag} (${s.totalCount})',
                   ),
-                ),
-                const SizedBox(width: 8),
-              ],
-              isBusy
-                  ? const SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.emeraldGreen),
-                    )
-                  : Switch(
-                      value: product.isAvailable,
-                      activeThumbColor: AppTheme.emeraldGreen,
-                      onChanged: (val) => _toggleProduct(resto, product, val),
-                    ),
+                  selected: isSelected,
+                  selectedColor: Colors.cyanAccent.withValues(alpha: 0.22),
+                  backgroundColor: Colors.white.withValues(alpha: 0.06),
+                  labelStyle: TextStyle(
+                    color: isSelected
+                        ? Colors.cyanAccent
+                        : (hasOos ? Colors.orangeAccent : Colors.white70),
+                    fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                    fontSize: 11.5,
+                  ),
+                  side: BorderSide(
+                    color: isSelected
+                        ? Colors.cyanAccent
+                        : (hasOos
+                            ? Colors.orangeAccent.withValues(alpha: 0.5)
+                            : Colors.white24),
+                  ),
+                  visualDensity: VisualDensity.compact,
+                  onSelected: (_) => setState(() {
+                    _selectedTag = isSelected ? null : s.tag;
+                  }),
+                );
+              }),
             ],
           ),
-        );
-      },
+          const SizedBox(height: 10),
+        ],
+        if (hasActiveTagOrSearch && filtered.isNotEmpty) ...[
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: Colors.cyanAccent.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: Colors.cyanAccent.withValues(alpha: 0.35)),
+            ),
+            child: Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  '${filtered.length} plat(s) trouvé(s)'
+                  '${_selectedTag != null ? ' • Tag « $_selectedTag »' : ''}'
+                  ' • $availCount en stock, $oosCount en rupture',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    if (availCount > 0)
+                      ElevatedButton.icon(
+                        onPressed: _isBulkUpdating
+                            ? null
+                            : () => _bulkToggleProducts(resto, filtered, false),
+                        icon: const Icon(Icons.block, size: 16),
+                        label: Text('Mettre en rupture ($availCount)'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.redAccent,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        ),
+                      ),
+                    if (oosCount > 0)
+                      ElevatedButton.icon(
+                        onPressed: _isBulkUpdating
+                            ? null
+                            : () => _bulkToggleProducts(resto, filtered, true),
+                        icon: const Icon(Icons.check_circle_outline, size: 16),
+                        label: Text('Remettre en stock ($oosCount)'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.emeraldGreen,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
+        Expanded(
+          child: filtered.isEmpty
+              ? const GlassContainer(
+                  padding: EdgeInsets.all(24),
+                  child: Center(
+                    child: Text(
+                      'Aucun plat ne correspond aux filtres.',
+                      style: TextStyle(color: Colors.white60, fontSize: 15),
+                    ),
+                  ),
+                )
+              : ListView.separated(
+                  itemCount: filtered.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 10),
+                  itemBuilder: (context, index) {
+                    final product = filtered[index];
+                    final isBusy = _busyItemIds.contains('prod:${product.id}');
+                    final menuCount = product.menuConfigs.where((c) => c.enabled).length;
+
+                    return GlassContainer(
+                      padding: const EdgeInsets.all(12),
+                      child: Row(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: product.image.isNotEmpty
+                                ? Image.network(
+                                    product.image,
+                                    width: 48,
+                                    height: 48,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, _, _) => const Icon(Icons.fastfood, color: Colors.white54, size: 32),
+                                  )
+                                : Container(
+                                    width: 48,
+                                    height: 48,
+                                    color: Colors.white10,
+                                    child: const Icon(Icons.fastfood, color: AppTheme.emeraldGreen, size: 24),
+                                  ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  product.name,
+                                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
+                                ),
+                                const SizedBox(height: 4),
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 4,
+                                  children: [
+                                    Text(
+                                      product.category,
+                                      style: const TextStyle(color: Colors.white54, fontSize: 12),
+                                    ),
+                                    if (menuCount > 0)
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                                        decoration: BoxDecoration(
+                                          color: Colors.amberAccent.withValues(alpha: 0.14),
+                                          borderRadius: BorderRadius.circular(6),
+                                        ),
+                                        child: Text(
+                                          '$menuCount formule(s) menu',
+                                          style: const TextStyle(color: Colors.amberAccent, fontSize: 10.5, fontWeight: FontWeight.w600),
+                                        ),
+                                      ),
+                                    if (product.hasManualBadge)
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                                        decoration: BoxDecoration(
+                                          color: Color(ProductBadgeHelper.parseHexColorInt(product.badgeColorHex)),
+                                          borderRadius: BorderRadius.circular(999),
+                                        ),
+                                        child: Text(
+                                          product.badgeText,
+                                          style: TextStyle(
+                                            color: ProductBadgeHelper.useDarkTextForHex(product.badgeColorHex)
+                                                ? const Color(0xFF111827)
+                                                : Colors.white,
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                      ),
+                                    ...product.tags.map((tag) {
+                                      final isTagSelected = _selectedTag != null &&
+                                          ProductTagHelper.normalizeKey(_selectedTag!) ==
+                                              ProductTagHelper.normalizeKey(tag);
+                                      return InkWell(
+                                        onTap: () => setState(() {
+                                          _selectedTag = isTagSelected ? null : tag;
+                                        }),
+                                        borderRadius: BorderRadius.circular(6),
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                                          decoration: BoxDecoration(
+                                            color: Colors.cyanAccent.withValues(alpha: isTagSelected ? 0.25 : 0.1),
+                                            borderRadius: BorderRadius.circular(6),
+                                            border: Border.all(
+                                              color: Colors.cyanAccent.withValues(alpha: isTagSelected ? 0.85 : 0.4),
+                                            ),
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              const Icon(Icons.sell_outlined, color: Colors.cyanAccent, size: 10.5),
+                                              const SizedBox(width: 3),
+                                              Text(
+                                                tag,
+                                                style: const TextStyle(
+                                                  color: Colors.cyanAccent,
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      );
+                                    }),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (!isMobile) ...[
+                            Text(
+                              product.isAvailable ? 'En Stock' : 'Rupture',
+                              style: TextStyle(
+                                color: product.isAvailable ? AppTheme.emeraldGreen : Colors.redAccent,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12.5,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                          ],
+                          isBusy
+                              ? const SizedBox(
+                                  width: 24,
+                                  height: 24,
+                                  child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.emeraldGreen),
+                                )
+                              : Switch(
+                                  value: product.isAvailable,
+                                  activeThumbColor: AppTheme.emeraldGreen,
+                                  onChanged: (val) => _toggleProduct(resto, product, val),
+                                ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
     );
   }
 

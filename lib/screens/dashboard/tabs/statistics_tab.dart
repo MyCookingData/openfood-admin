@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
+import 'package:openfood_models/openfood_models.dart';
 import '../../../theme/app_theme.dart';
 import '../../../widgets/glass_container.dart';
 import 'dart:math';
@@ -24,6 +25,22 @@ class CustomerData {
 class _StatisticsTabState extends State<StatisticsTab> {
   DateTimeRange? _selectedDateRange;
   String? _selectedRestaurantName;
+  late final Stream<QuerySnapshot> _carouselsStream;
+  late final Stream<QuerySnapshot> _bannerEventsStream;
+  late final Stream<QuerySnapshot> _restaurantsStream;
+
+  @override
+  void initState() {
+    super.initState();
+    _carouselsStream =
+        FirebaseFirestore.instance.collection('carousels').snapshots();
+    _bannerEventsStream = FirebaseFirestore.instance
+        .collection('analytics_events')
+        .where('eventType', isEqualTo: BannerAnalyticsEventTypes.eventType)
+        .snapshots();
+    _restaurantsStream =
+        FirebaseFirestore.instance.collection('restaurants').snapshots();
+  }
 
   final List<Color> _chartColors = [
     Colors.blueAccent,
@@ -359,6 +376,10 @@ class _StatisticsTabState extends State<StatisticsTab> {
 
                       // Ligne 5: Top Addons
                       SizedBox(height: 300, child: _buildAddonsChart(addonsCount)),
+                      const SizedBox(height: 24),
+
+                      // Ligne 6: Performance des Bannières Clients
+                      _buildBannerAnalyticsSection(isNarrow),
                       const SizedBox(height: 48),
                     ],
                   ),
@@ -369,6 +390,195 @@ class _StatisticsTabState extends State<StatisticsTab> {
         ],
       ),
     );
+      },
+    );
+  }
+
+  Widget _buildBannerAnalyticsSection(bool isNarrow) {
+    return StreamBuilder<QuerySnapshot>(
+      stream: _carouselsStream,
+      builder: (context, carouselSnap) {
+        final banners = (carouselSnap.data?.docs ?? const [])
+            .map((d) => CarouselModel.fromFirestore(d))
+            .toList();
+
+        return StreamBuilder<QuerySnapshot>(
+          stream: _bannerEventsStream,
+          builder: (context, evSnap) {
+            final events = (evSnap.data?.docs ?? const []).map((d) {
+              final data = Map<String, dynamic>.from(d.data() as Map);
+              data['id'] = d.id;
+              return AnalyticsEvent.fromJson(data);
+            }).toList();
+
+            return StreamBuilder<QuerySnapshot>(
+              stream: _restaurantsStream,
+              builder: (context, restoSnap) {
+                String? resolvedRestoId;
+                final Map<String, String> restoNamesById = {};
+                for (final d in restoSnap.data?.docs ?? const []) {
+                  final data = d.data() as Map<String, dynamic>;
+                  final name = (data['name'] ?? '').toString().trim();
+                  if (name.isNotEmpty) {
+                    restoNamesById[d.id] = name;
+                    if (_selectedRestaurantName != null &&
+                        name.toLowerCase() == _selectedRestaurantName!.toLowerCase()) {
+                      resolvedRestoId = d.id;
+                    }
+                  }
+                }
+
+                final summary = BannerAnalyticsHelper.aggregate(
+                  banners: banners,
+                  events: events,
+                  startDate: _selectedDateRange?.start,
+                  endDate: _selectedDateRange?.end,
+                  restaurantId: resolvedRestoId,
+                  restaurantName: _selectedRestaurantName,
+                );
+
+                final ctrText =
+                    '${summary.ctrPercent.toStringAsFixed(1).replaceAll('.', ',')} %';
+
+                Widget miniKpi(String label, String value, IconData icon, Color color) {
+                  return Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.05),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: color.withValues(alpha: 0.35)),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(icon, color: color, size: 22),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(label, style: const TextStyle(color: Colors.white60, fontSize: 11.5), overflow: TextOverflow.ellipsis),
+                              Text(value, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+
+                final kpis = [
+                  miniKpi('Vues Bannières', '${summary.totalImpressions}', Icons.visibility_outlined, Colors.lightBlueAccent),
+                  miniKpi('Clics Clients', '${summary.totalClicks}', Icons.touch_app_outlined, AppTheme.emeraldGreen),
+                  miniKpi('Taux de Clic (CTR)', ctrText, Icons.percent_rounded, Colors.amberAccent),
+                  miniKpi('Clients uniques', '${summary.uniqueClickers} clics • ${summary.uniqueViewers} vues', Icons.people_outline, Colors.purpleAccent),
+                ];
+
+                return GlassContainer(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Row(
+                        children: [
+                          Icon(Icons.view_carousel_rounded, color: AppTheme.emeraldGreen, size: 22),
+                          SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Performance des Bannières Clients',
+                              style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      if (isNarrow)
+                        Column(
+                          children: kpis
+                              .map((k) => Padding(padding: const EdgeInsets.only(bottom: 10), child: k))
+                              .toList(),
+                        )
+                      else
+                        Row(
+                          children: kpis
+                              .map((k) => Expanded(
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                                      child: k,
+                                    ),
+                                  ))
+                              .toList(),
+                        ),
+                      const SizedBox(height: 18),
+                      if (summary.perBanner.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 16),
+                          child: Center(
+                            child: Text(
+                              'Aucune bannière correspondant aux filtres sélectionnés.',
+                              style: TextStyle(color: Colors.white54),
+                            ),
+                          ),
+                        )
+                      else
+                        ListView.separated(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          itemCount: summary.perBanner.length,
+                          separatorBuilder: (_, _) => const Divider(color: Colors.white12, height: 14),
+                          itemBuilder: (context, index) {
+                            final m = summary.perBanner[index];
+                            final restoLabel = m.restaurantId != null
+                                ? (restoNamesById[m.restaurantId!] ?? m.restaurantId!)
+                                : null;
+                            final placementLabel = m.placement == CarouselPlacement.home
+                                ? 'Accueil App'
+                                : 'Page Restaurant';
+                            return Row(
+                              children: [
+                                Expanded(
+                                  flex: 3,
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        m.bannerTitle,
+                                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 14),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        restoLabel != null ? '$placementLabel • $restoLabel' : placementLabel,
+                                        style: const TextStyle(color: Colors.white54, fontSize: 11.5),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Expanded(
+                                  flex: 3,
+                                  child: Wrap(
+                                    spacing: 12,
+                                    runSpacing: 4,
+                                    alignment: WrapAlignment.end,
+                                    children: [
+                                      Text('👁 ${m.impressions}', style: const TextStyle(color: Colors.lightBlueAccent, fontSize: 12.5, fontWeight: FontWeight.w600)),
+                                      Text('👆 ${m.clicks}', style: const TextStyle(color: AppTheme.emeraldGreen, fontSize: 12.5, fontWeight: FontWeight.w600)),
+                                      Text('${m.ctrPercent.toStringAsFixed(1).replaceAll('.', ',')} %', style: const TextStyle(color: Colors.amberAccent, fontSize: 12.5, fontWeight: FontWeight.w600)),
+                                      Text('👤 ${m.uniqueClickers}', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
+                        ),
+                    ],
+                  ),
+                );
+              },
+            );
+          },
+        );
       },
     );
   }

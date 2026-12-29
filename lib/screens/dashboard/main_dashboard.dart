@@ -18,6 +18,7 @@ import 'tabs/inventory_tab.dart';
 import 'tabs/promo_codes_tab.dart';
 import 'tabs/referral_tab.dart';
 import 'tabs/carousel_tab.dart';
+import 'tabs/home_featured_tab.dart';
 import 'tabs/categories_tab.dart';
 import 'tabs/photo_library_tab.dart';
 import 'tabs/brevo_tab.dart';
@@ -195,6 +196,7 @@ class _MainDashboardState extends State<MainDashboard> {
     PromoCodesTab(),
     ReferralTab(),
     CarouselTab(),
+    HomeFeaturedTab(),
     CategoriesTab(),
     PhotoLibraryTab(),
     BrevoTab(),
@@ -222,6 +224,7 @@ class _MainDashboardState extends State<MainDashboard> {
     _NavItem(Icons.local_offer, 'Codes Promo'),
     _NavItem(Icons.card_giftcard_rounded, 'Parrainage'),
     _NavItem(Icons.view_carousel, 'Bannières Accueil'),
+    _NavItem(Icons.star_rounded, 'À la une (Accueil)'),
     _NavItem(Icons.category, 'Catégories'),
     _NavItem(Icons.photo_library, 'Bibliothèque Photo'),
     _NavItem(Icons.mark_email_read_outlined, 'Brevo (Emails & CRM)'),

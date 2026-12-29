@@ -128,6 +128,7 @@ class _RestaurantsListTabState extends State<RestaurantsListTab> {
                   stream: RestaurantPlansService.watchPlans(),
                   builder: (context, planSnap) {
                     final plans = planSnap.data ?? const <RestaurantPlanModel>[];
+                    final defaultPlan = RestaurantPlanHelper.resolveDefaultPlan(plans);
 
                     final restaurants = allRestaurants.where((r) {
                       if (_visibilityFilter == 'visible' && !r.isVisibleToCustomers) return false;
@@ -167,7 +168,15 @@ class _RestaurantsListTabState extends State<RestaurantsListTab> {
                                 );
                               }),
                               if (noPlanCount > 0)
-                                _buildPlanFilterChip('none', 'Sans palier ($noPlanCount)', Colors.blueGrey),
+                                _buildPlanFilterChip(
+                                  'none',
+                                  defaultPlan != null
+                                      ? 'Par défaut : ${defaultPlan.displayBadgeLabel} ($noPlanCount)'
+                                      : 'Par défaut ($noPlanCount)',
+                                  defaultPlan != null
+                                      ? planBadgeColor(defaultPlan.badgeColorHex)
+                                      : Colors.blueGrey,
+                                ),
                               if (expiredPlansCount > 0)
                                 _buildPlanFilterChip('expired', 'Expirés ($expiredPlansCount)', Colors.redAccent),
                             ],
@@ -191,7 +200,8 @@ class _RestaurantsListTabState extends State<RestaurantsListTab> {
                                   ),
                                   itemCount: restaurants.length,
                                   itemBuilder: (context, index) {
-                                    final resto = restaurants[index];
+                                    final rawResto = restaurants[index];
+                                    final resto = rawResto.withResolvedDefaultPlan(defaultPlan);
                                     final bool isHidden = !resto.isVisibleToCustomers;
                                     final bool isTempClosed = resto.isVisibleToCustomers && resto.status == 'inactif';
                                     final Color badgeColor = isHidden
@@ -212,7 +222,9 @@ class _RestaurantsListTabState extends State<RestaurantsListTab> {
                                             durationType: resto.planDurationType,
                                             expiresAt: resto.planExpiresAt,
                                           )
-                                        : 'Barème standard';
+                                        : (defaultPlan != null
+                                            ? 'Par défaut • ${defaultPlan.name}'
+                                            : 'Barème standard');
                                     final validityColor = resto.isPlanExpired
                                         ? Colors.redAccent
                                         : (resto.isPlanExpiringSoon ? Colors.orangeAccent : Colors.white54);
@@ -479,6 +491,7 @@ class _AddRestaurantDialogState extends State<_AddRestaurantDialog> {
     setState(() => _isLoading = true);
     try {
       final docRef = FirebaseFirestore.instance.collection('restaurants').doc();
+      final defaultPlan = await RestaurantPlansService.fetchDefaultPlan();
       final newResto = RestaurantModel(
         id: docRef.id,
         name: _nameCtrl.text.trim(),
@@ -494,7 +507,13 @@ class _AddRestaurantDialogState extends State<_AddRestaurantDialog> {
         tiktok: '',
         stripeAccountId: stripeAccountId.isNotEmpty ? stripeAccountId : null,
       );
-      await docRef.set(newResto.toJson());
+      final payload = newResto.toJson();
+      if (defaultPlan != null) {
+        payload.addAll(
+          RestaurantPlansService.buildDefaultPlanUnassignedUpdateMap(defaultPlan),
+        );
+      }
+      await docRef.set(payload);
       if (!mounted) return;
       Navigator.of(context).pop();
     } catch (e) {
@@ -539,6 +558,49 @@ class _AddRestaurantDialogState extends State<_AddRestaurantDialog> {
                 ],
               ),
               _buildField('ID Compte Stripe Connect (optionnel, ex: acct_123...)', _stripeAccCtrl),
+              StreamBuilder<List<RestaurantPlanModel>>(
+                stream: RestaurantPlansService.watchPlans(),
+                builder: (context, snap) {
+                  final defaultPlan = RestaurantPlanHelper.resolveDefaultPlan(
+                    snap.data ?? const <RestaurantPlanModel>[],
+                  );
+                  if (defaultPlan == null) return const SizedBox.shrink();
+                  final commText = defaultPlan.feeShareMode == FeeShareModes.commission
+                      ? '${defaultPlan.platformCommissionPercent % 1 == 0 ? defaultPlan.platformCommissionPercent.toInt() : defaultPlan.platformCommissionPercent.toStringAsFixed(1)} % comm.'
+                      : '0 % comm.';
+                  return Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(top: 4),
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: AppTheme.emeraldGreen.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: AppTheme.emeraldGreen.withValues(alpha: 0.4),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.star_rounded,
+                          color: AppTheme.emeraldGreen,
+                          size: 16,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Formule par défaut appliquée : ${defaultPlan.name} ($commText • ${defaultPlan.formatSubscriptionLabelFr()})',
+                            style: const TextStyle(
+                              color: Colors.white70,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
             ],
           ),
         ),

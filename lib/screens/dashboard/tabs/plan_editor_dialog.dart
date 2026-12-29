@@ -7,12 +7,14 @@ import '../../../widgets/restaurant_plan_badge.dart';
 class PlanEditorDialog extends StatefulWidget {
   final RestaurantPlanModel? initialPlan;
   final int assignedRestaurantsCount;
+  final int unassignedRestaurantsCount;
   final int nextSortOrder;
 
   const PlanEditorDialog({
     super.key,
     this.initialPlan,
     this.assignedRestaurantsCount = 0,
+    this.unassignedRestaurantsCount = 0,
     this.nextSortOrder = 0,
   });
 
@@ -20,6 +22,7 @@ class PlanEditorDialog extends StatefulWidget {
     BuildContext context, {
     RestaurantPlanModel? initialPlan,
     int assignedRestaurantsCount = 0,
+    int unassignedRestaurantsCount = 0,
     int nextSortOrder = 0,
   }) {
     return showDialog<bool>(
@@ -28,6 +31,7 @@ class PlanEditorDialog extends StatefulWidget {
       builder: (_) => PlanEditorDialog(
         initialPlan: initialPlan,
         assignedRestaurantsCount: assignedRestaurantsCount,
+        unassignedRestaurantsCount: unassignedRestaurantsCount,
         nextSortOrder: nextSortOrder,
       ),
     );
@@ -63,6 +67,7 @@ class _PlanEditorDialogState extends State<PlanEditorDialog> {
   late bool _isDefault;
   late List<String> _customPerks;
   bool _propagateToAssigned = false;
+  bool _propagateToUnassignedDefault = true;
   bool _saving = false;
 
   bool get _isEditing => widget.initialPlan != null && widget.initialPlan!.id.isNotEmpty;
@@ -215,13 +220,18 @@ class _PlanEditorDialogState extends State<PlanEditorDialog> {
         plan,
         isNew: !_isEditing,
         propagateToAssignedRestaurants: _propagateToAssigned,
+        propagateToUnassignedDefaultRestaurants:
+            _isDefault && _propagateToUnassignedDefault,
       );
       if (mounted) {
+        final didPropagate =
+            (_propagateToAssigned || (_isDefault && _propagateToUnassignedDefault)) &&
+                propagated > 0;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             backgroundColor: AppTheme.emeraldGreen,
             content: Text(
-              _propagateToAssigned && propagated > 0
+              didPropagate
                   ? 'Palier « ${plan.name} » enregistré et appliqué à $propagated restaurant(s).'
                   : 'Palier « ${plan.name} » enregistré.',
             ),
@@ -563,6 +573,13 @@ class _PlanEditorDialogState extends State<PlanEditorDialog> {
                         ),
                       ],
                     ),
+                    const Padding(
+                      padding: EdgeInsets.only(top: 4),
+                      child: Text(
+                        'Appliquée automatiquement à tous les restaurants sans formule spécifique sélectionnée.',
+                        style: TextStyle(color: Colors.white54, fontSize: 11.5),
+                      ),
+                    ),
 
                     const Divider(color: Colors.white12, height: 28),
 
@@ -902,6 +919,30 @@ class _PlanEditorDialogState extends State<PlanEditorDialog> {
                         ),
                         onChanged: (v) =>
                             setState(() => _propagateToAssigned = v ?? false),
+                      ),
+                    ],
+                    if (_isDefault && widget.unassignedRestaurantsCount > 0) ...[
+                      if (!(_isEditing && widget.assignedRestaurantsCount > 0))
+                        const Divider(color: Colors.white12, height: 28),
+                      CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        value: _propagateToUnassignedDefault,
+                        activeColor: AppTheme.emeraldGreen,
+                        title: Text(
+                          'Appliquer immédiatement aux ${widget.unassignedRestaurantsCount} restaurant(s) utilisant la formule par défaut (aucune formule sélectionnée)',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 13.5,
+                          ),
+                        ),
+                        subtitle: const Text(
+                          'Conserve « aucune formule spécifique » afin qu\'ils continuent de suivre automatiquement les futures évolutions de la formule par défaut.',
+                          style: TextStyle(color: Colors.white60, fontSize: 11.5),
+                        ),
+                        onChanged: (v) => setState(
+                          () => _propagateToUnassignedDefault = v ?? false,
+                        ),
                       ),
                     ],
                   ],

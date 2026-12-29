@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openfood_admin/services/restaurant_plans_service.dart';
 import 'package:openfood_models/openfood_models.dart';
 
 void main() {
@@ -186,6 +187,120 @@ void main() {
       expect(resto.effectiveFeeShareRuleAt(now).stripeFeeMode, StripeFeeModes.split50);
       expect(resto.effectiveHighlightPriorityAt(now), 0);
       expect(resto.effectiveFeaturedInAppAt(now), false);
+    });
+  });
+
+  group('Default plan resolution & propagation', () {
+    const inactiveDefault = RestaurantPlanModel(
+      id: 'legacy_default',
+      name: 'Ancien Défaut',
+      isActive: false,
+      isDefault: true,
+      platformCommissionPercent: 25.0,
+    );
+    const activeDefault = RestaurantPlanModel(
+      id: 'standard_custom',
+      name: 'Essentiel 2027',
+      badgeLabel: 'Essentiel',
+      badgeColorHex: '#3B82F6',
+      badgeIconKey: PlanBadgeIcons.verified,
+      isActive: true,
+      isDefault: true,
+      feeShareMode: FeeShareModes.commission,
+      platformCommissionPercent: 18.0,
+      platformCommissionFixed: 0.40,
+      stripeFeeMode: StripeFeeModes.split50,
+      restaurantReceivesDeliveryFee: false,
+      monthlySubscriptionPrice: 19.0,
+      billingCycle: PlanBillingCycles.monthly,
+      highlightPriority: 15,
+      featuredInApp: true,
+      communicationLevel: 'Essentielle+',
+      communicationPostsPerMonth: 1,
+      communicationPushPerMonth: 1,
+      communicationDetails: '1 post / mois',
+      customPerks: ['Support email'],
+    );
+    const proPlan = RestaurantPlanModel(
+      id: 'pro',
+      name: 'Pro',
+      isActive: true,
+      isDefault: false,
+      platformCommissionPercent: 12.0,
+    );
+
+    test('resolveDefaultPlan prioritizes active default then inactive default then null', () {
+      expect(
+        RestaurantPlanHelper.resolveDefaultPlan([inactiveDefault, activeDefault, proPlan])?.id,
+        'standard_custom',
+      );
+      expect(
+        RestaurantPlanHelper.resolveDefaultPlan([inactiveDefault, proPlan])?.id,
+        'legacy_default',
+      );
+      expect(
+        RestaurantPlanHelper.resolveDefaultPlan([proPlan]),
+        isNull,
+      );
+    });
+
+    test('withResolvedDefaultPlan applies default plan only to unassigned restaurants', () {
+      final unassigned = RestaurantModel.fromJson({
+        'id': 'r-unassigned',
+        'name': 'Sans Formule',
+        'platformCommissionPercent': 22.0,
+      });
+      final resolved = unassigned.withResolvedDefaultPlan(activeDefault);
+      expect(resolved.planId, isNull);
+      expect(resolved.hasAssignedPlan, false);
+      expect(resolved.planName, 'Essentiel 2027');
+      expect(resolved.displayPlanBadgeLabel, 'Essentiel');
+      expect(resolved.planBadgeColor, '#3B82F6');
+      expect(resolved.planBadgeIcon, PlanBadgeIcons.verified);
+      expect(resolved.platformCommissionPercent, 18.0);
+      expect(resolved.platformCommissionFixed, 0.40);
+      expect(resolved.stripeFeeMode, StripeFeeModes.split50);
+      expect(resolved.planSubscriptionPrice, 19.0);
+      expect(resolved.planHighlightPriority, 15);
+      expect(resolved.planFeaturedInApp, true);
+      expect(resolved.fallbackFeeShareRule.platformCommissionPercent, 18.0);
+      expect(resolved.effectiveFeeShareRule.platformCommissionPercent, 18.0);
+
+      // Assigned restaurant remains untouched
+      final assigned = RestaurantModel.fromJson({
+        'id': 'r-assigned',
+        'name': 'Avec Formule',
+        'planId': 'pro',
+        'planName': 'Pro',
+        'platformCommissionPercent': 12.0,
+      });
+      final kept = assigned.withResolvedDefaultPlan(activeDefault);
+      expect(kept.planId, 'pro');
+      expect(kept.platformCommissionPercent, 12.0);
+      expect(kept.planName, 'Pro');
+
+      // Null default plan leaves restaurant untouched
+      final untouched = unassigned.withResolvedDefaultPlan(null);
+      expect(untouched.platformCommissionPercent, 22.0);
+    });
+
+    test('buildDefaultPlanUnassignedUpdateMap keeps planId null and aligns fallback fees', () {
+      final map = RestaurantPlansService.buildDefaultPlanUnassignedUpdateMap(activeDefault);
+      expect(map.containsKey('planId'), true);
+      expect(map['planId'], isNull);
+      expect(map['planName'], 'Essentiel 2027');
+      expect(map['planBadgeLabel'], 'Essentiel');
+      expect(map['planDurationType'], PlanDurationTypes.infinite);
+      expect(map['planExpiresAt'], isNull);
+      expect(map['platformCommissionPercent'], 18.0);
+      expect(map['platformCommissionFixed'], 0.40);
+      expect(map['stripeFeeMode'], StripeFeeModes.split50);
+      expect(map['planFallbackCommissionPercent'], 18.0);
+      expect(map['planFallbackCommissionFixed'], 0.40);
+      expect(map['planFallbackStripeFeeMode'], StripeFeeModes.split50);
+      expect(map['planHighlightPriority'], 15);
+      expect(map['planFeaturedInApp'], true);
+      expect(map['planCommunicationLevel'], 'Essentielle+');
     });
   });
 }

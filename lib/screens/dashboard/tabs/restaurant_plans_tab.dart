@@ -40,6 +40,311 @@ class _RestaurantPlansTabState extends State<RestaurantPlansTab> {
     }
   }
 
+  Future<void> _setAsDefault(
+    RestaurantPlanModel plan,
+    int unassignedCount,
+  ) async {
+    if (unassignedCount > 0) {
+      final confirm = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: const Color(0xFF151E18),
+          title: Text(
+            'Définir « ${plan.name} » par défaut ?',
+            style: const TextStyle(color: Colors.white),
+          ),
+          content: Text(
+            'Cette formule sera appliquée automatiquement aux $unassignedCount restaurant(s) sans formule spécifique sélectionnée (ainsi qu\'à tout nouveau restaurant).',
+            style: const TextStyle(color: Colors.white70),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Annuler', style: TextStyle(color: Colors.white60)),
+            ),
+            ElevatedButton.icon(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              icon: const Icon(Icons.star_rounded, size: 18),
+              label: const Text('Appliquer par défaut'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.emeraldGreen,
+                foregroundColor: Colors.white,
+              ),
+            ),
+          ],
+        ),
+      );
+      if (confirm != true) return;
+    }
+
+    try {
+      final updatedCount = await RestaurantPlansService.setDefaultPlan(
+        plan.id,
+        applyToUnassignedRestaurants: true,
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: AppTheme.emeraldGreen,
+            content: Text(
+              updatedCount > 0
+                  ? '« ${plan.name} » définie par défaut et appliquée à $updatedCount restaurant(s).'
+                  : '« ${plan.name} » définie comme formule par défaut.',
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erreur : $e'), backgroundColor: Colors.redAccent),
+        );
+      }
+    }
+  }
+
+  Widget _buildDefaultPlanBanner({
+    required RestaurantPlanModel? defaultPlan,
+    required List<RestaurantPlanModel> plans,
+    required int unassignedCount,
+    required Map<String, int> countByPlan,
+  }) {
+    if (defaultPlan != null) {
+      final otherPlans = plans.where((p) => p.id != defaultPlan.id).toList();
+      final assignedToDefault = countByPlan[defaultPlan.id] ?? 0;
+      return GlassContainer(
+        padding: const EdgeInsets.all(14),
+        child: Wrap(
+          spacing: 14,
+          runSpacing: 10,
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: AppTheme.emeraldGreen.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    Icons.star_rounded,
+                    color: AppTheme.emeraldGreen,
+                    size: 20,
+                  ),
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text(
+                          'Formule par défaut : ',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        RestaurantPlanBadge.fromPlan(defaultPlan, compact: true),
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '${_commissionSummary(defaultPlan)} • ${defaultPlan.formatSubscriptionLabelFr()} • $unassignedCount restaurant(s) sans formule sélectionnée utilisent automatiquement cette formule.',
+                      style: const TextStyle(color: Colors.white70, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (otherPlans.isNotEmpty)
+                  PopupMenuButton<RestaurantPlanModel>(
+                    tooltip: 'Changer la formule par défaut',
+                    color: const Color(0xFF151E18),
+                    onSelected: (selected) =>
+                        _setAsDefault(selected, unassignedCount),
+                    itemBuilder: (ctx) => otherPlans
+                        .map(
+                          (p) => PopupMenuItem<RestaurantPlanModel>(
+                            value: p,
+                            child: Text(
+                              '${p.name} — ${_commissionSummary(p)}',
+                              style: const TextStyle(color: Colors.white, fontSize: 13),
+                            ),
+                          ),
+                        )
+                        .toList(),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 9,
+                      ),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Colors.white24),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.swap_horiz, size: 17, color: Colors.white70),
+                          SizedBox(width: 6),
+                          Text(
+                            'Changer',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ElevatedButton.icon(
+                  onPressed: () => PlanEditorDialog.show(
+                    context,
+                    initialPlan: defaultPlan,
+                    assignedRestaurantsCount: assignedToDefault,
+                    unassignedRestaurantsCount: unassignedCount,
+                  ),
+                  icon: const Icon(Icons.edit_outlined, size: 16),
+                  label: const Text('Modifier la formule par défaut'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.emeraldGreen,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.amberAccent.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.amberAccent.withValues(alpha: 0.45)),
+      ),
+      child: Wrap(
+        spacing: 14,
+        runSpacing: 10,
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.warning_amber_rounded,
+                color: Colors.amberAccent,
+                size: 22,
+              ),
+              const SizedBox(width: 10),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 620),
+                child: Text(
+                  'Aucune formule par défaut configurée. Actuellement, $unassignedCount restaurant(s) sans formule sélectionnée utilisent le barème système Standard (22 %).',
+                  style: const TextStyle(color: Colors.white, fontSize: 12.5),
+                ),
+              ),
+            ],
+          ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if (plans.isNotEmpty)
+                PopupMenuButton<RestaurantPlanModel>(
+                  tooltip: 'Choisir un palier existant par défaut',
+                  color: const Color(0xFF151E18),
+                  onSelected: (selected) =>
+                      _setAsDefault(selected, unassignedCount),
+                  itemBuilder: (ctx) => plans
+                      .map(
+                        (p) => PopupMenuItem<RestaurantPlanModel>(
+                          value: p,
+                          child: Text(
+                            '${p.name} — ${_commissionSummary(p)}',
+                            style: const TextStyle(color: Colors.white, fontSize: 13),
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 9,
+                    ),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Colors.amberAccent),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.star_outline, size: 17, color: Colors.amberAccent),
+                        SizedBox(width: 6),
+                        Text(
+                          'Désigner un palier',
+                          style: TextStyle(
+                            color: Colors.amberAccent,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ElevatedButton.icon(
+                onPressed: () {
+                  final starter = RestaurantPlanModel.defaultStarterPlans()
+                      .first
+                      .copyWith(id: '', isDefault: true, sortOrder: plans.length);
+                  PlanEditorDialog.show(
+                    context,
+                    initialPlan: starter,
+                    unassignedRestaurantsCount: unassignedCount,
+                    nextSortOrder: plans.length,
+                  );
+                },
+                icon: const Icon(Icons.add, size: 17),
+                label: const Text('Créer la formule par défaut'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.amberAccent,
+                  foregroundColor: Colors.black87,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _duplicatePlan(RestaurantPlanModel source, int nextOrder) async {
     final copy = source.copyWith(
       id: '',
@@ -228,9 +533,11 @@ class _RestaurantPlansTabState extends State<RestaurantPlansTab> {
                   return RestaurantModel.fromJson(m);
                 }).toList();
 
+                final defaultPlan = RestaurantPlanHelper.resolveDefaultPlan(plans);
                 final Map<String, int> countByPlan = {};
                 double mrr = 0.0;
                 int assignedTotal = 0;
+                int unassignedCount = 0;
                 int expiredCount = 0;
                 int expiringSoonCount = 0;
 
@@ -247,6 +554,8 @@ class _RestaurantPlansTabState extends State<RestaurantPlansTab> {
                       );
                       if (r.isPlanExpiringSoon) expiringSoonCount++;
                     }
+                  } else {
+                    unassignedCount++;
                   }
                 }
 
@@ -389,7 +698,14 @@ class _RestaurantPlansTabState extends State<RestaurantPlansTab> {
                           );
                         },
                       ),
-                      const SizedBox(height: 18),
+                      const SizedBox(height: 16),
+                      _buildDefaultPlanBanner(
+                        defaultPlan: defaultPlan,
+                        plans: plans,
+                        unassignedCount: unassignedCount,
+                        countByPlan: countByPlan,
+                      ),
+                      const SizedBox(height: 16),
                       Expanded(
                         child: planSnap.connectionState == ConnectionState.waiting
                             ? const Center(
@@ -632,21 +948,29 @@ class _RestaurantPlansTabState extends State<RestaurantPlansTab> {
                                                   color: accent,
                                                 ),
                                                 const SizedBox(width: 6),
-                                                Text(
-                                                  '$assigned restaurant(s)',
-                                                  style: const TextStyle(
-                                                    color: Colors.white70,
-                                                    fontSize: 12,
-                                                    fontWeight: FontWeight.w600,
+                                                Flexible(
+                                                  child: Text(
+                                                    p.isDefault
+                                                        ? (assigned > 0
+                                                            ? '$assigned attribué(s) • $unassignedCount par défaut'
+                                                            : '$unassignedCount par défaut')
+                                                        : '$assigned restaurant(s)',
+                                                    style: const TextStyle(
+                                                      color: Colors.white70,
+                                                      fontSize: 12,
+                                                      fontWeight: FontWeight.w600,
+                                                    ),
+                                                    overflow: TextOverflow.ellipsis,
                                                   ),
                                                 ),
-                                                const Spacer(),
+                                                const SizedBox(width: 6),
                                                 if (!p.isDefault)
                                                   IconButton(
                                                     tooltip: 'Définir par défaut',
                                                     onPressed: () =>
-                                                        RestaurantPlansService.setDefaultPlan(
-                                                      p.id,
+                                                        _setAsDefault(
+                                                      p,
+                                                      unassignedCount,
                                                     ),
                                                     icon: const Icon(
                                                       Icons.star_outline,
@@ -670,6 +994,7 @@ class _RestaurantPlansTabState extends State<RestaurantPlansTab> {
                                                     context,
                                                     initialPlan: p,
                                                     assignedRestaurantsCount: assigned,
+                                                    unassignedRestaurantsCount: unassignedCount,
                                                   ),
                                                   icon: const Icon(
                                                     Icons.edit_outlined,

@@ -130,23 +130,55 @@ class _RestoInfoTabState extends State<RestoInfoTab> {
     _fallbackRule = r.fallbackFeeShareRule;
   }
 
-  void _applySelectedPlan(RestaurantPlanModel? plan) {
+  void _applySelectedPlan(
+    RestaurantPlanModel? plan, {
+    RestaurantPlanModel? defaultPlan,
+  }) {
     setState(() {
       if (plan == null) {
         _selectedPlanId = null;
-        _planName = null;
-        _planBadgeLabel = null;
-        _planBadgeColor = null;
-        _planBadgeIcon = null;
-        _planSubscriptionPrice = 0.0;
-        _planBillingCycle = PlanBillingCycles.monthly;
-        _planHighlightPriority = 0;
-        _planFeaturedInApp = false;
-        _planCommunicationLevel = '';
-        _planCommunicationPosts = 0;
-        _planCommunicationPush = 0;
-        _planCommunicationDetails = '';
-        _planCustomPerks = const [];
+        _planDurationType = PlanDurationTypes.infinite;
+        _planExpiresAt = null;
+        if (defaultPlan != null) {
+          _planName = defaultPlan.name;
+          _planBadgeLabel = defaultPlan.displayBadgeLabel;
+          _planBadgeColor = defaultPlan.badgeColorHex;
+          _planBadgeIcon = defaultPlan.badgeIconKey;
+          _planSubscriptionPrice = defaultPlan.monthlySubscriptionPrice;
+          _planBillingCycle = defaultPlan.billingCycle;
+          _planHighlightPriority = defaultPlan.highlightPriority;
+          _planFeaturedInApp = defaultPlan.featuredInApp;
+          _planCommunicationLevel = defaultPlan.communicationLevel;
+          _planCommunicationPosts = defaultPlan.communicationPostsPerMonth;
+          _planCommunicationPush = defaultPlan.communicationPushPerMonth;
+          _planCommunicationDetails = defaultPlan.communicationDetails;
+          _planCustomPerks = List<String>.from(defaultPlan.customPerks);
+          _fallbackRule = defaultPlan.feeShareRule;
+
+          _feeShareMode = RestaurantFeeShareRule.normalizeMode(defaultPlan.feeShareMode);
+          final pct = RestaurantFeeShareRule.sanitizePercent(defaultPlan.platformCommissionPercent);
+          final fix = RestaurantFeeShareRule.sanitizeFixed(defaultPlan.platformCommissionFixed);
+          _commissionPercentCtrl.text = pct == 0
+              ? '0'
+              : (pct % 1 == 0 ? pct.toInt().toString() : pct.toStringAsFixed(2));
+          _commissionFixedCtrl.text = fix == 0 ? '0' : fix.toStringAsFixed(2);
+          _stripeFeeMode = RestaurantFeeShareRule.normalizeStripeFeeMode(defaultPlan.stripeFeeMode);
+          _restaurantReceivesDeliveryFee = defaultPlan.restaurantReceivesDeliveryFee;
+        } else {
+          _planName = null;
+          _planBadgeLabel = null;
+          _planBadgeColor = null;
+          _planBadgeIcon = null;
+          _planSubscriptionPrice = 0.0;
+          _planBillingCycle = PlanBillingCycles.monthly;
+          _planHighlightPriority = 0;
+          _planFeaturedInApp = false;
+          _planCommunicationLevel = '';
+          _planCommunicationPosts = 0;
+          _planCommunicationPush = 0;
+          _planCommunicationDetails = '';
+          _planCustomPerks = const [];
+        }
         return;
       }
 
@@ -165,6 +197,9 @@ class _RestoInfoTabState extends State<RestoInfoTab> {
       _planCommunicationPush = plan.communicationPushPerMonth;
       _planCommunicationDetails = plan.communicationDetails;
       _planCustomPerks = List<String>.from(plan.customPerks);
+      if (defaultPlan != null) {
+        _fallbackRule = defaultPlan.feeShareRule;
+      }
 
       // Apply plan's active fee/commission rules to form fields
       _feeShareMode = RestaurantFeeShareRule.normalizeMode(plan.feeShareMode);
@@ -537,9 +572,28 @@ class _RestoInfoTabState extends State<RestoInfoTab> {
       stream: RestaurantPlansService.watchPlans(),
       builder: (context, snap) {
         final plans = snap.data ?? const <RestaurantPlanModel>[];
+        final defaultPlan = RestaurantPlanHelper.resolveDefaultPlan(plans);
         final currentInList = _selectedPlanId != null &&
             plans.any((p) => p.id == _selectedPlanId);
         final String dropdownValue = currentInList ? _selectedPlanId! : '__none__';
+        final bool usingDefault = dropdownValue == '__none__' && defaultPlan != null;
+        final String previewLabel = usingDefault
+            ? defaultPlan.displayBadgeLabel
+            : (_planBadgeLabel?.trim().isNotEmpty == true
+                ? _planBadgeLabel!.trim()
+                : (_planName?.trim().isNotEmpty == true ? _planName!.trim() : 'Standard'));
+        final String previewColor = usingDefault
+            ? defaultPlan.badgeColorHex
+            : (_planBadgeColor ?? PlanBadgeColors.slate);
+        final String previewIcon = usingDefault
+            ? defaultPlan.badgeIconKey
+            : (_planBadgeIcon ?? PlanBadgeIcons.store);
+        final String previewSubtitle = usingDefault
+            ? 'Formule par défaut'
+            : RestaurantPlanHelper.formatValidityFr(
+                durationType: _planDurationType,
+                expiresAt: _planExpiresAt,
+              );
 
         return Container(
           width: double.infinity,
@@ -550,7 +604,7 @@ class _RestoInfoTabState extends State<RestoInfoTab> {
             border: Border.all(
               color: (isExpired
                       ? Colors.redAccent
-                      : planBadgeColor(_planBadgeColor ?? PlanBadgeColors.emerald))
+                      : planBadgeColor(previewColor))
                   .withValues(alpha: 0.4),
             ),
           ),
@@ -575,17 +629,12 @@ class _RestoInfoTabState extends State<RestoInfoTab> {
                     ],
                   ),
                   RestaurantPlanBadge(
-                    label: _planBadgeLabel?.trim().isNotEmpty == true
-                        ? _planBadgeLabel!.trim()
-                        : (_planName?.trim().isNotEmpty == true ? _planName!.trim() : 'Standard'),
-                    colorHex: _planBadgeColor ?? PlanBadgeColors.slate,
-                    iconKey: _planBadgeIcon ?? PlanBadgeIcons.store,
+                    label: previewLabel,
+                    colorHex: previewColor,
+                    iconKey: previewIcon,
                     isExpired: isExpired,
                     isExpiringSoon: isExpiringSoon,
-                    subtitle: RestaurantPlanHelper.formatValidityFr(
-                      durationType: _planDurationType,
-                      expiresAt: _planExpiresAt,
-                    ),
+                    subtitle: previewSubtitle,
                   ),
                 ],
               ),
@@ -605,15 +654,20 @@ class _RestoInfoTabState extends State<RestoInfoTab> {
                   focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.emeraldGreen)),
                 ),
                 items: [
-                  const DropdownMenuItem(
+                  DropdownMenuItem(
                     value: '__none__',
-                    child: Text('Sans palier / Barème personnalisé'),
+                    child: Text(
+                      defaultPlan != null
+                          ? 'Par défaut — ${defaultPlan.name} (${defaultPlan.formatSubscriptionLabelFr()} • ${defaultPlan.feeShareMode == FeeShareModes.commission ? "${defaultPlan.platformCommissionPercent % 1 == 0 ? defaultPlan.platformCommissionPercent.toInt() : defaultPlan.platformCommissionPercent.toStringAsFixed(1)} %" : "0 %"} comm.)'
+                          : 'Par défaut (Barème standard)',
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                   ...plans.map(
                     (p) => DropdownMenuItem(
                       value: p.id,
                       child: Text(
-                        '${p.name} — ${p.formatSubscriptionLabelFr()} • ${p.feeShareMode == FeeShareModes.commission ? "${p.platformCommissionPercent % 1 == 0 ? p.platformCommissionPercent.toInt() : p.platformCommissionPercent.toStringAsFixed(1)} %" : "0 %"} comm.${p.featuredInApp ? " • ★ Mis en avant" : ""}',
+                        '${p.name} — ${p.formatSubscriptionLabelFr()} • ${p.feeShareMode == FeeShareModes.commission ? "${p.platformCommissionPercent % 1 == 0 ? p.platformCommissionPercent.toInt() : p.platformCommissionPercent.toStringAsFixed(1)} %" : "0 %"} comm.${p.featuredInApp ? " • ★ Mis en avant" : ""}${p.isDefault ? " • (Défaut)" : ""}',
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -622,10 +676,10 @@ class _RestoInfoTabState extends State<RestoInfoTab> {
                 onChanged: (val) {
                   if (val == null) return;
                   if (val == '__none__') {
-                    _applySelectedPlan(null);
+                    _applySelectedPlan(null, defaultPlan: defaultPlan);
                   } else {
                     final matched = plans.where((p) => p.id == val).firstOrNull;
-                    _applySelectedPlan(matched);
+                    _applySelectedPlan(matched, defaultPlan: defaultPlan);
                   }
                 },
               ),
